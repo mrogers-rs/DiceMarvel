@@ -900,3 +900,22 @@ body {
   .perk .perk-label.long { display: none; }
   .perk .perk-label.short { display: inline; }
 }
+
+/* Portrait Pairs tiles: one big centred die per tile, score as a corner medallion */
+@media (max-width: 720px), (orientation: portrait) and (max-width: 900px) {
+  .rail #rail-upper .slot { position: relative; padding: 6px 2px; justify-content: center; align-items: center; overflow: visible; }
+  .rail #rail-upper .slot .ico { width: min(44px, 10.4vw); height: min(44px, 10.4vw); margin: 0 auto; padding: 0; border-radius: 22%; }
+  .rail #rail-upper .slot .ico.mini { padding: 14%; }
+  .rail #rail-upper .slot .ico.mini .pip { width: min(7px, 1.7vw); height: min(7px, 1.7vw); }
+  .rail #rail-upper .slot .val, .rail #rail-upper .slot.filled .val {
+    position: absolute; top: -5px; right: -4px; min-width: 20px; height: 18px; padding: 0 4px; line-height: 14px;
+    border-radius: 9px; font-size: .68rem; border: 2px solid var(--g3); background: #1c0628; color: #fff2cc; box-sizing: border-box; text-align: center;
+  }
+  .rail #rail-upper .slot.filled .val { color: #3a1d02; background: radial-gradient(circle at 35% 30%, #fff6cf, var(--g2) 50%, var(--g3)); border-color: #5a3408; }
+  .rail #rail-upper .slot.selected::after { top: auto; bottom: 1px; right: 50%; transform: translateX(50%); }
+}
+@media (orientation: portrait) and (min-width: 600px) and (max-width: 900px) {
+  .rail #rail-upper .slot .ico { width: 58px; height: 58px; }
+  .rail #rail-upper .slot .ico.mini .pip { width: 9px; height: 9px; }
+  .rail #rail-upper .slot .val, .rail #rail-upper .slot.filled .val { min-width: 26px; height: 22px; line-height: 18px; font-size: .85rem; }
+}
