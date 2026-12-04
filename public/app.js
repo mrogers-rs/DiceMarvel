@@ -150,6 +150,50 @@ function layout() {
 async function throwDice(indices) { if (table) await table.roll(indices, indices.map(i => S.t.dice[i].v)); }
 async function sweepDice() { if (table) await table.sweep(); }
 
+// ---------- Marquee bulbs around the gilded board ----------
+function buildMarquee() {
+  const m = $('marquee'), board = $('board');
+  const w = board.clientWidth, h = board.clientHeight;
+  const small = w < 420;
+  const inset = small ? 5 : 8, r = small ? 14 : 22, gap = small ? 16 : 24;
+  const W = w - 2 * inset, H = h - 2 * inset;
+  const straight = 2 * (W - 2 * r) + 2 * (H - 2 * r), arc = 2 * Math.PI * r, per = straight + arc;
+  const n = Math.max(8, Math.round(per / gap));
+  const pts = [];
+  for (let k = 0; k < n; k++) {
+    let d = (k / n) * per;
+    const segs = [
+      [W - 2 * r, t => [inset + r + t, inset]],
+      [Math.PI * r / 2, t => { const a = -Math.PI / 2 + t / r; return [inset + W - r + r * Math.cos(a), inset + r + r * Math.sin(a)]; }],
+      [H - 2 * r, t => [inset + W, inset + r + t]],
+      [Math.PI * r / 2, t => { const a = t / r; return [inset + W - r + r * Math.cos(a), inset + H - r + r * Math.sin(a)]; }],
+      [W - 2 * r, t => [inset + W - r - t, inset + H]],
+      [Math.PI * r / 2, t => { const a = Math.PI / 2 + t / r; return [inset + r + r * Math.cos(a), inset + H - r + r * Math.sin(a)]; }],
+      [H - 2 * r, t => [inset, inset + H - r - t]],
+      [Math.PI * r / 2, t => { const a = Math.PI + t / r; return [inset + r + r * Math.cos(a), inset + r + r * Math.sin(a)]; }],
+    ];
+    for (const [len, f] of segs) { if (d <= len) { pts.push(f(d)); break; } d -= len; }
+  }
+  m.innerHTML = pts.map(([x, y], k) => `<span class="bulb${k % 2 ? ' b' : ''}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"></span>`).join('');
+}
+function winFlash() { const b = $('board'); b.classList.add('win'); setTimeout(() => b.classList.remove('win'), 1600); }
+
+// Slot-machine style count-up for the score meters
+const shownScore = { v: 0 };
+function countUp(target) {
+  const from = shownScore.v;
+  if (from === target) { $('stat-score').textContent = target; $('total').textContent = target; return; }
+  const t0 = performance.now(), dur = Math.min(1200, 300 + Math.abs(target - from) * 12);
+  const step = now => {
+    const k = Math.min(1, (now - t0) / dur);
+    const v = Math.round(from + (target - from) * (1 - Math.pow(1 - k, 3)));
+    $('stat-score').textContent = v; $('total').textContent = v;
+    if (k < 1) requestAnimationFrame(step);
+  };
+  shownScore.v = target;
+  requestAnimationFrame(step);
+}
+
 // ---------- Rail ----------
 const miniDie = (v, cls = '') => `<span class="md f${v} ${cls}">${Array.from({ length: 9 }, (_, p) => `<span class="pip p${p + 1}"></span>`).join('')}</span>`;
 const COMBO_ART = {
@@ -193,7 +237,7 @@ function buildRail() {
 // ---------- Render ----------
 function render() {
   $('stat-turn').textContent = `${Math.min(S.turn, TURNS)}/${TURNS}`;
-  $('stat-score').textContent = total();
+  countUp(total());
   $('stat-best').textContent = best;
   $('bonus-count').textContent = S.bonusRolls;
   $('surge-count').textContent = S.surges;
@@ -249,7 +293,6 @@ function render() {
   }
   $('upper-progress').textContent = upperBonus() ? '+35' : pairsMissed() ? 'missed' : `${pairsMade()}/6`;
   $('marvel-bonus').textContent = S.marvelBonus;
-  $('total').textContent = total();
   $('hint').textContent = hintText();
   layout();
 }
@@ -354,7 +397,7 @@ async function onPick(id) {
   else if (!missedBefore && pairsMissed()) toast('Pairs bonus lost: a pair was scored as 0.');
   const slot = document.querySelector(`.slot[data-id="${id}"]`);
   slot.classList.remove('just'); void slot.offsetWidth; slot.classList.add('just');
-  if (v > 0) burstConfetti(Math.min(60, 10 + v), slot);
+  if (v > 0) { burstConfetti(Math.min(70, 12 + v), slot); winFlash(); }
 
   busy = true;
   render();
@@ -378,6 +421,7 @@ function nextTurn() {
       $('final-note').textContent = isBest ? 'New personal best! 🏆' : `Your best is ${best}.`;
       if (isBest) { burstConfetti(260); sfx.fanfare(); }
       $('dlg-over').showModal();
+      offerLeaderboard(tot);
     }, 600);
     return;
   }
@@ -507,13 +551,13 @@ function sizeCanvas() { cv.width = innerWidth * devicePixelRatio; cv.height = in
 addEventListener('resize', sizeCanvas); sizeCanvas();
 function burstConfetti(n, fromEl) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const colors = ['#ffd166', '#8b6cff', '#29d8c7', '#ff6b8b', '#ffffff', '#f4a93b'];
+  const colors = ['#f4cf6a', '#fff4c4', '#c8902c', '#c3123a', '#8a2fd6', '#ffffff', '#1f47c9'];
   let ox = innerWidth / 2, oy = innerHeight * 0.45;
   if (fromEl && fromEl.getBoundingClientRect) { const r = fromEl.getBoundingClientRect(); ox = r.left + r.width / 2; oy = r.top + r.height / 2; }
   else if (fromEl) { ox = fromEl.x; oy = fromEl.y; }
   for (let k = 0; k < n; k++) {
     const a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 9;
-    parts.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 5, r: 3 + Math.random() * 5,
+    parts.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 5, r: 3 + Math.random() * 6,
       c: colors[k % colors.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, life: 120 + Math.random() * 60, star: Math.random() < 0.25 });
   }
   if (!animating) { animating = true; requestAnimationFrame(tick); }
@@ -526,7 +570,12 @@ function tick() {
     p.vy += 0.22; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life--;
     ctx.save(); ctx.translate(p.x * d, p.y * d); ctx.rotate(p.rot); ctx.globalAlpha = Math.min(1, p.life / 40);
     ctx.fillStyle = p.c;
-    if (p.star) { ctx.font = `${p.r * 4 * d}px sans-serif`; ctx.fillText('✦', 0, 0); }
+    if (p.star) { ctx.font = `${p.r * 4 * d}px serif`; ctx.fillStyle = '#f4cf6a'; ctx.fillText(p.r > 6 ? '♛' : '✦', 0, 0); }
+    else if (p.r > 5) { // gold coin, spinning edge-on
+      const sx = Math.abs(Math.cos(p.rot * 3)) * p.r * d + 1;
+      const g = ctx.createLinearGradient(-sx, 0, sx, 0); g.addColorStop(0, '#9c6a1c'); g.addColorStop(.5, '#fff4c4'); g.addColorStop(1, '#c8902c');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, sx, p.r * d, 0, 0, Math.PI * 2); ctx.fill();
+    }
     else ctx.fillRect(-p.r * d, -p.r * 0.5 * d, p.r * 2 * d, p.r * d);
     ctx.restore();
   }
@@ -587,7 +636,56 @@ const sfx = (() => {
 })();
 
 
+// ---------- Global leaderboard (Cloudflare Pages Function + KV) ----------
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function fetchBoard() {
+  const r = await fetch('/api/scores', { cache: 'no-store' });
+  if (!r.ok) throw new Error('board ' + r.status);
+  return (await r.json()).top || [];
+}
+function renderBoard(el, top, hi = 0) {
+  if (!top.length) { el.innerHTML = '<li class="empty">No scores yet. Be the first monarch!</li>'; return; }
+  el.innerHTML = top.map((e, k) => `<li class="${k + 1 === hi ? 'me' : ''}"><span class="rk">${['♛', '♚', '♜'][k] || k + 1}</span><span class="nm">${esc(e.n)}</span><span class="sc">${e.s}</span></li>`).join('');
+}
+async function showBoard() {
+  const el = $('board-list');
+  el.innerHTML = '<li class="empty">Unrolling the ledger…</li>';
+  $('dlg-board').showModal();
+  try { renderBoard(el, await fetchBoard()); } catch (e) { el.innerHTML = '<li class="empty">The ledger is unavailable right now.</li>'; }
+}
+async function offerLeaderboard(tot) {
+  const claim = $('claim'), list = $('over-board');
+  claim.classList.add('hidden'); list.innerHTML = '';
+  let top;
+  try { top = await fetchBoard(); } catch (e) { return; }
+  renderBoard(list, top);
+  const qualifies = tot > 0 && (top.length < 10 || tot > top[top.length - 1].s);
+  if (!qualifies) return;
+  claim.classList.remove('hidden');
+  const inp = $('initials');
+  inp.value = localStorage.getItem('dicemarvel.initials') || '';
+  setTimeout(() => inp.focus(), 50);
+  const submit = async () => {
+    const n = inp.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+    if (!n) { inp.focus(); return; }
+    localStorage.setItem('dicemarvel.initials', n);
+    $('btn-claim').disabled = true;
+    try {
+      const r = await fetch('/api/scores', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n, s: tot }) });
+      const d = await r.json();
+      renderBoard(list, d.top || [], d.rank || 0);
+      claim.classList.add('hidden');
+      if (d.rank) { toast(d.rank === 1 ? '♛ You hold the crown! #1 in the realm' : `Entered the Royal Ledger at #${d.rank}`); burstConfetti(200); sfx.fanfare(); }
+    } catch (e) { toast('Could not reach the ledger. Try again.'); }
+    $('btn-claim').disabled = false;
+  };
+  $('btn-claim').onclick = submit;
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
+  inp.oninput = () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); };
+}
+
 // ---------- Wiring ----------
+$('btn-board').addEventListener('click', showBoard);
 btnRoll.addEventListener('click', roll);
 btnSecond.addEventListener('click', useSecondChance);
 $('btn-help').addEventListener('click', () => $('dlg-help').showModal());
@@ -605,13 +703,16 @@ $('btn-new').addEventListener('click', () => {
 });
 $('btn-again').addEventListener('click', restart);
 addEventListener('keydown', e => {
-  if (e.target.closest && e.target.closest('dialog')) return;
+  if (e.target.closest && (e.target.closest('dialog') || e.target.tagName === 'INPUT')) return;
   if (e.key === 'r' || (e.code === 'Space' && e.target.tagName !== 'BUTTON')) { e.preventDefault(); roll(); }
   if (/^[1-6]$/.test(e.key)) toggleHold(Number(e.key) - 1);
 });
 
 $('btn-sound').textContent = soundOn ? '🔊' : '🔇';
 buildRail();
+buildMarquee();
+new ResizeObserver(() => buildMarquee()).observe($('board'));
+try { await Promise.race([document.fonts.load('900 40px "Cinzel Decorative"'), wait(1500)]); } catch (e) { /* fonts optional */ }
 try {
   table = new DiceTable(feltEl, {
     onDieClick: i => toggleHold(i),

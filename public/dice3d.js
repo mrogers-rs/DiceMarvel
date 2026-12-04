@@ -43,7 +43,7 @@ function faceTexture(v, golden) {
   return canvasTex(256, 256, (g, w) => {
     const bg = g.createRadialGradient(w * .35, w * .3, 10, w * .5, w * .5, w * .75);
     if (golden) { bg.addColorStop(0, '#ff8a8a'); bg.addColorStop(.55, '#e01b30'); bg.addColorStop(1, '#7d0716'); }
-    else { bg.addColorStop(0, '#ffffff'); bg.addColorStop(.6, '#f6f2ff'); bg.addColorStop(1, '#ddd5f5'); }
+    else { bg.addColorStop(0, '#fffdf6'); bg.addColorStop(.6, '#f8efd9'); bg.addColorStop(1, '#e2d2ad'); }
     g.fillStyle = bg; g.fillRect(0, 0, w, w);
     const r = v === 1 ? w * .12 : w * .085;
     for (const [x, y] of PIPS[v]) {
@@ -51,7 +51,7 @@ function faceTexture(v, golden) {
       const pg = g.createRadialGradient(px - r * .3, py - r * .3, r * .1, px, py, r);
       if (golden) { pg.addColorStop(0, '#fff8e0'); pg.addColorStop(1, '#ffc94a'); }
       else if (v === 1) { pg.addColorStop(0, '#ff5d80'); pg.addColorStop(1, '#9c0d33'); }
-      else { pg.addColorStop(0, '#3d2f7a'); pg.addColorStop(1, '#120a30'); }
+      else { pg.addColorStop(0, '#3a5bd9'); pg.addColorStop(1, '#0b1a5a'); }
       g.fillStyle = pg; g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill();
       g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2; g.beginPath(); g.arc(px, py + 1.5, r, .2, Math.PI - .2); g.stroke();
     }
@@ -59,22 +59,30 @@ function faceTexture(v, golden) {
 }
 function feltTexture() {
   const t = canvasTex(256, 256, (g, w) => {
-    g.fillStyle = '#0f5a4e'; g.fillRect(0, 0, w, w);
+    g.fillStyle = '#4e0a33'; g.fillRect(0, 0, w, w);
     const img = g.getImageData(0, 0, w, w);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const n = (Math.random() - .5) * 26;
-      img.data[i] += n * .5; img.data[i + 1] += n; img.data[i + 2] += n * .8;
-    }
+    for (let i = 0; i < img.data.length; i += 4) { const n = (Math.random() - .5) * 22; img.data[i] += n; img.data[i + 1] += n * .4; img.data[i + 2] += n * .7; }
     g.putImageData(img, 0, 0);
+    // gold damask motif: a fleur shape at the centre and the corners
+    const fleur = (x, y, s) => {
+      g.save(); g.translate(x, y); g.scale(s, s);
+      g.fillStyle = 'rgba(244,207,106,.13)';
+      g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(14, -16, 14, -2, 0, 8); g.bezierCurveTo(-14, -2, -14, -16, 0, -30); g.fill();
+      g.beginPath(); g.moveTo(0, 6); g.bezierCurveTo(-10, -10, -30, -6, -30, 8); g.bezierCurveTo(-22, 2, -10, 4, 0, 12); g.fill();
+      g.beginPath(); g.moveTo(0, 6); g.bezierCurveTo(10, -10, 30, -6, 30, 8); g.bezierCurveTo(22, 2, 10, 4, 0, 12); g.fill();
+      g.fillRect(-12, 12, 24, 4); g.fillRect(-3, 16, 6, 12);
+      g.restore();
+    };
+    fleur(w / 2, w / 2, 1.3); fleur(0, 0, 1.3); fleur(w, 0, 1.3); fleur(0, w, 1.3); fleur(w, w, 1.3);
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(14, 14);
+  t.repeat.set(22, 22);
   return t;
 }
 function woodTexture() {
   const t = canvasTex(512, 128, (g, w, h) => {
     const bg = g.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#5a2e15'); bg.addColorStop(.5, '#40200e'); bg.addColorStop(1, '#2c150a');
+    bg.addColorStop(0, '#2a1410'); bg.addColorStop(.5, '#1a0b08'); bg.addColorStop(1, '#0e0504');
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 70; i++) {
       g.strokeStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,200,150'},${Math.random() * .12})`;
@@ -91,22 +99,28 @@ function woodTexture() {
 function leatherTexture() {
   return canvasTex(512, 256, (g, w, h) => {
     const bg = g.createLinearGradient(0, 0, w, 0);
-    ['#3b1a0e', '#7d3519', '#a24a24', '#7d3519', '#3b1a0e', '#7d3519', '#a24a24', '#7d3519', '#3b1a0e']
+    ['#3a0414', '#8a0a2c', '#c3123a', '#8a0a2c', '#3a0414', '#8a0a2c', '#c3123a', '#8a0a2c', '#3a0414']
       .forEach((c, i, a) => bg.addColorStop(i / (a.length - 1), c));
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
     const img = g.getImageData(0, 0, w, h);
     for (let i = 0; i < img.data.length; i += 4) { const n = (Math.random() - .5) * 22; img.data[i] += n; img.data[i + 1] += n * .6; img.data[i + 2] += n * .4; }
     g.putImageData(img, 0, 0);
-    g.strokeStyle = 'rgba(240,190,110,.8)'; g.lineWidth = 3; g.setLineDash([10, 9]);
+    g.strokeStyle = 'rgba(255,214,120,.9)'; g.lineWidth = 3; g.setLineDash([10, 9]);
     for (const y of [h * .16, h * .78]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   });
 }
 function markTexture() {
-  return canvasTex(1024, 256, (g, w, h) => {
-    g.font = '900 170px system-ui, -apple-system, Segoe UI, sans-serif';
+  return canvasTex(1024, 384, (g, w, h) => {
+    const gold = g.createLinearGradient(0, h * .2, 0, h * .9);
+    gold.addColorStop(0, 'rgba(255,244,196,.55)'); gold.addColorStop(.5, 'rgba(244,207,106,.5)'); gold.addColorStop(1, 'rgba(156,106,28,.5)');
+    // crown
+    g.save(); g.translate(w / 2, h * .2); g.fillStyle = gold;
+    g.beginPath(); g.moveTo(-70, 40); g.lineTo(-80, -30); g.lineTo(-40, 5); g.lineTo(0, -45); g.lineTo(40, 5); g.lineTo(80, -30); g.lineTo(70, 40); g.closePath(); g.fill();
+    g.fillRect(-72, 44, 144, 14); g.restore();
+    g.font = '900 150px "Cinzel Decorative", "Cinzel", Georgia, serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.textAlign = 'right'; g.fillStyle = 'rgba(0,0,0,.28)'; g.fillText('Dice', w * .43, h * .55);
-    g.textAlign = 'left'; g.fillStyle = 'rgba(255,209,102,.22)'; g.fillText('Marvel', w * .43, h * .55);
+    g.fillStyle = gold; g.fillText('DiceMarvel', w / 2, h * .66);
+    g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.strokeText('DiceMarvel', w / 2, h * .66);
   });
 }
 
@@ -133,10 +147,10 @@ export class DiceTable {
     container.appendChild(r.domElement);
 
     const s = this.scene = new THREE.Scene();
-    s.background = new THREE.Color('#06231f');
+    s.background = new THREE.Color('#2a0620');
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
 
-    s.add(new THREE.HemisphereLight(0xfff1dd, 0x0b2a22, 1.1));
+    s.add(new THREE.HemisphereLight(0xfff1dd, 0x2a0a1a, 1.1));
     const key = this.key = new THREE.SpotLight(0xfff0d8, 520, 0, Math.PI / 4.2, 0.85, 1.6);
     key.position.set(-3, 16, 5);
     key.castShadow = true;
@@ -158,7 +172,7 @@ export class DiceTable {
     felt.rotation.x = -Math.PI / 2;
     felt.receiveShadow = true;
     s.add(felt);
-    this.mark = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: markTexture(), transparent: true, depthWrite: false }));
+    this.mark = new THREE.Mesh(new THREE.PlaneGeometry(8, 3), new THREE.MeshBasicMaterial({ map: markTexture(), transparent: true, depthWrite: false }));
     this.mark.rotation.x = -Math.PI / 2;
     this.mark.position.y = 0.005;
     s.add(this.mark);
@@ -167,9 +181,7 @@ export class DiceTable {
     const wood = woodTexture();
     this.keepFloor = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 1), new THREE.MeshStandardMaterial({ map: wood, roughness: .65, color: 0x9a7a66 }));
     this.keepFloor.receiveShadow = true;
-    this.rail = new THREE.Mesh(new RoundedBoxGeometry(1, 0.32, 0.34, 2, 0.08), [
-      new THREE.MeshStandardMaterial({ map: wood, roughness: .45 }),
-    ][0]);
+    this.rail = new THREE.Mesh(new RoundedBoxGeometry(1, 0.32, 0.34, 2, 0.08), new THREE.MeshStandardMaterial({ color: 0xe8b85a, metalness: 1, roughness: .3 }));
     this.rail.castShadow = true; this.rail.receiveShadow = true;
     this.railTrim = new THREE.Mesh(new THREE.BoxGeometry(1, 0.03, 0.06), new THREE.MeshStandardMaterial({ color: 0xffc45a, metalness: 1, roughness: .3 }));
     s.add(this.keepFloor, this.rail, this.railTrim);
@@ -223,6 +235,16 @@ export class DiceTable {
     badge.position.set(0, 1.55, 1.24); badge.rotation.x = -0.08;
     const inner = new THREE.Group();
     inner.add(body, rimRing, band, inside, badge);
+    const jewelCols = [0xff2448, 0x2a6bff, 0x14c27a, 0xb44dff];
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const j = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshStandardMaterial({ color: jewelCols[k % 4], roughness: .08, metalness: .1, emissive: jewelCols[k % 4], emissiveIntensity: .25 }));
+      j.position.set(Math.sin(a) * 1.17, 0.32, Math.cos(a) * 1.17);
+      inner.add(j);
+    }
+    const crownGeo = new THREE.ConeGeometry(0.34, 0.34, 5, 1, true);
+    const crownTop = new THREE.Mesh(crownGeo, this.gold); crownTop.position.set(0, 1.98, 1.26); crownTop.rotation.x = Math.PI;
+    inner.add(crownTop);
     inner.position.y = -CUP_H / 2;
     inner.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.cup = new THREE.Group();
@@ -332,8 +354,8 @@ export class DiceTable {
     this.mark.position.z = playMid;
     const mw = Math.min(this.halfAt(playMid) * 1.4, 9);
     this.mark.scale.set(mw / 8, mw / 8, 1);
-    const cz = this.zBack + 3.1;
-    this.cupRest.set(this.halfAt(cz) - 2.2, CUP_H * CUP_SCALE / 2, cz);
+    const cz = this.zBack + 3.5;
+    this.cupRest.set(this.halfAt(cz) - 2.5, CUP_H * CUP_SCALE / 2, cz);
     if (!this.busyCup) { this.cup.position.copy(this.cupRest); this.cup.quaternion.identity(); }
 
     this.key.target.position.set(0, 0, playMid);
