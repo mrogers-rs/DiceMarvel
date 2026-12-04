@@ -856,3 +856,47 @@ body {
 .crest-legend .lg-crest { width: 34px; height: 38px; flex: none; }
 .crest-legend .lg-crest svg { width: 100%; height: 100%; }
 .crest-legend small { color: #cbb3e6; }
+
+/* ---------- Header v2: big buttons, featured score, three perks ---------- */
+.perks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.perk { justify-content: center; }
+.icon-btn { width: 46px; height: 46px; font-size: 1.25rem; }
+.top-actions { display: flex; gap: 8px; }
+.scorebox { align-items: stretch; gap: 8px; }
+.sb { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 4px 12px; min-width: 64px; }
+.sb.main { padding: 4px 26px; min-width: 130px; border-width: 3px; border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 120%, rgba(255,60,90,.35), transparent 70%) padding-box, linear-gradient(180deg, #160320, #2a0834) padding-box, var(--goldbar) border-box;
+  box-shadow: 0 0 22px rgba(244,207,106,.55), inset 0 0 16px rgba(0,0,0,.85); }
+.sb.main .sb-l { font-size: .72rem; color: var(--g2); }
+.sb.main .sb-v { font-size: 2.2rem; line-height: 1; }
+
+@media (max-width: 720px), (orientation: portrait) and (max-width: 900px) {
+  .topbar { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "logo actions" "score score"; align-items: center; row-gap: 8px; column-gap: 8px; padding: 6px 0 8px; }
+  .logo { grid-area: logo; font-size: 1.25rem; padding-top: 8px; display: block; }
+  .logo .crown { width: 24px; top: -6px; }
+  .top-actions { grid-area: actions; justify-self: end; gap: 8px; }
+  .icon-btn { width: 44px; height: 44px; font-size: 1.15rem; border-radius: 50%; border-width: 2px; }
+  .scorebox { grid-area: score; margin: 0; display: grid; grid-template-columns: 1fr 1.8fr 1fr; gap: 8px; }
+  .sb { min-width: 0; padding: 4px 6px; border-width: 2px; }
+  .sb-l { font-size: .62rem; letter-spacing: .12em; }
+  .sb-v { font-size: 1.35rem; }
+  .sb.main { min-width: 0; padding: 4px 8px; }
+  .sb.main .sb-l { font-size: .7rem; }
+  .sb.main .sb-v { font-size: 2.1rem; }
+  .perks { gap: 6px; }
+  .perk { padding: 6px 6px; gap: 6px; font-size: .95rem; border-width: 2px; }
+  .perk .perk-label { display: inline; font-size: .72rem; letter-spacing: .02em; white-space: nowrap; }
+  .perk .perk-icon { font-size: 1.15rem; }
+  .perk b { font-size: 1.15rem; }
+}
+@media (max-width: 380px) {
+  .icon-btn { width: 38px; height: 38px; font-size: 1rem; }
+  .logo { font-size: 1.05rem; }
+  .perk .perk-label { font-size: .62rem; }
+  .sb.main .sb-v { font-size: 1.8rem; }
+}
+.perk .perk-label.short { display: none; }
+@media (max-width: 720px), (orientation: portrait) and (max-width: 900px) {
+  .perk .perk-label.long { display: none; }
+  .perk .perk-label.short { display: inline; }
+}

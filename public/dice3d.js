@@ -13,7 +13,7 @@ const MAT_ORDER = [2, 5, 1, 6, 3, 4];
 const AXES = Object.values(FACE_AXIS).map(a => new THREE.Vector3(...a));
 const STEP = 1 / 60;
 const GRAVITY = -42;
-const CUP_SCALE = 0.85;
+const CUP_SCALE = 0.66;
 const CUP_H = 2.9;
 
 const ease = {
@@ -257,6 +257,25 @@ export class DiceTable {
     const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(quat);
     return pos.clone().addScaledVector(axis, (CUP_H / 2 - depth) * CUP_SCALE);
   }
+  // Spots the cup may rest on, most preferred first: back corners, then the sides, then the front corners.
+  cupSpots() {
+    const y = CUP_H * CUP_SCALE / 2, m = 2.15;
+    const zb = this.zBack + 3.3, zm = (this.zBack + this.zSep) / 2 + 0.3, zf = this.zSep - 1.35;
+    const at = (side, z) => new THREE.Vector3(side * (this.halfAt(z) - m), y, z);
+    return [at(1, zb), at(-1, zb), at(1, zm), at(-1, zm), new THREE.Vector3(0, y, zb), at(1, zf), at(-1, zf)];
+  }
+  // The first spot with clear felt around it, or failing that the roomiest one.
+  safeCupSpot() {
+    const dice = this.dice.filter(d => d.state === 'table' && d.group.visible).map(d => d.group.position);
+    let best = null, bestGap = -1;
+    for (const p of this.cupSpots()) {
+      const gap = dice.reduce((g, q) => Math.min(g, Math.hypot(q.x - p.x, q.z - p.z)), Infinity);
+      if (gap >= 2.0) return p;
+      if (gap > bestGap) { bestGap = gap; best = p; }
+    }
+    return best;
+  }
+  offstage(p) { return new THREE.Vector3(Math.sign(p.x || 1) * (this.halfAt(p.z) + 3.2), p.y + 1.2, p.z); }
   setSurge(on) { this.surge = on; }
   setCupReady(on) { this.cupReady = on; }
   setCupTappable(on) { this.cupTappable = on; }
@@ -354,9 +373,7 @@ export class DiceTable {
     this.mark.position.z = playMid;
     const mw = Math.min(this.halfAt(playMid) * 1.4, 9);
     this.mark.scale.set(mw / 8, mw / 8, 1);
-    const cz = this.zBack + 3.5;
-    this.cupRest.set(this.halfAt(cz) - 2.5, CUP_H * CUP_SCALE / 2, cz);
-    if (!this.busyCup) { this.cup.position.copy(this.cupRest); this.cup.quaternion.identity(); }
+    if (!this.busyCup) { this.cupRest.copy(this.safeCupSpot()); this.cup.position.copy(this.cupRest); this.cup.quaternion.identity(); }
 
     this.key.target.position.set(0, 0, playMid);
     this.key.position.set(-3, 16, playMid + 5);
@@ -511,6 +528,7 @@ export class DiceTable {
     // 3. Play back the recorded physics
     const { frames, impacts, offsets, spawn } = sim;
     indices.forEach((i, k) => { this.dice[i].mesh.quaternion.copy(offsets[k]); this.dice[i].anim = true; });
+    const away = this.offstage(pourPos);
     const lastSpawn = Math.max(...spawn);
     const returnStart = (lastSpawn + 14) * STEP;
     let impactIdx = 0;
@@ -529,15 +547,24 @@ export class DiceTable {
         this.hooks.onImpact && this.hooks.onImpact(impacts[impactIdx].v);
         impactIdx++;
       }
-      // Cup swings back to rest once the dice are out
-      const ct = (t * total - returnStart) / 0.55;
+      // Once the dice are out, the cup lifts away off the table so nothing can land under it
+      const ct = (t * total - returnStart) / 0.45;
       if (ct > 0 && ct <= 1.2) {
-        const e = ease.inOut(Math.min(1, ct));
-        this.cup.position.lerpVectors(pourPos, this.cupRest, e);
-        this.cup.quaternion.slerpQuaternions(pourQ, new THREE.Quaternion(), e);
+        const e = ease.in(Math.min(1, ct));
+        this.cup.position.lerpVectors(pourPos, away, e);
+        this.cup.quaternion.slerpQuaternions(pourQ, new THREE.Quaternion(), ease.inOut(Math.min(1, ct)));
       }
     }, x => x);
-    this.cup.position.copy(this.cupRest); this.cup.quaternion.identity();
+    // 3b. Dice have settled: bring the cup back to a clear spot
+    const spot = this.safeCupSpot();
+    this.cupRest.copy(spot);
+    const from = this.offstage(spot);
+    this.cup.quaternion.identity();
+    await this.tween(420, (e, sec, t) => {
+      this.cup.position.lerpVectors(from, spot, e);
+      this.cup.position.y += Math.sin(Math.PI * t) * 0.5;
+    }, ease.out);
+    this.cup.position.copy(this.cupRest);
 
     // 4. Bake the face mapping into the die's own orientation
     indices.forEach((i, k) => {

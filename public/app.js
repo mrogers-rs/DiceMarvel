@@ -260,11 +260,9 @@ function render() {
   $('chance-count').textContent = S.secondChance;
   $('perk-bonus').classList.toggle('spent', S.bonusRolls === 0);
   $('perk-surge').classList.toggle('spent', S.surges === 0 && !S.t.surge);
-  $('surge-label').textContent = S.t.surge ? 'Surge now!' : 'Surges left';
+  $('surge-label').textContent = S.t.surge ? 'Surge now!' : 'Surges';
   $('perk-surge').classList.toggle('live', S.t.surge);
   $('perk-chance').classList.toggle('spent', S.secondChance === 0);
-  $('perk-genie').classList.toggle('spent', S.genieUsed);
-  $('genie-text').textContent = S.genieUsed ? 'Granted' : 'Lurking…';
 
   // Roll button
   if (regularLeft() > 0) {
@@ -762,4 +760,5 @@ if (!localStorage.getItem('dicemarvel.seenHelp')) {
 window.__dm = { score5, bestScore, get state() { return S; }, get busy() { return busy; },
   // value showing on top of each 3D die, for automated checks
   shown() { return table ? table.dice.map(d => d.group.visible ? table.topValue(d) : 0) : []; },
-  diePos(i) { return table.screenPos(i); }, cupPos() { return table.cupScreenPos(); } };
+  diePos(i) { return table.screenPos(i); }, cupPos() { return table.cupScreenPos(); },
+  cupGap() { const c = table.cupRest; return Math.min(...table.dice.filter(d => d.state === "table" && d.group.visible).map(d => Math.hypot(d.group.position.x - c.x, d.group.position.z - c.z))); } };
