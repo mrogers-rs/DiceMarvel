@@ -403,9 +403,7 @@ async function roll() {
 
 async function onPick(id) {
   if (busy || S.over || !rolled() || id in S.scores) return;
-  const finalChoice = regularLeft() === 0 && S.bonusRolls === 0; // out of rolls: one tap commits
-  if (selected !== id && !finalChoice) { selected = id; sfx.click(); render(); return; }
-  selected = null;
+  selected = null; // one tap scores (Mike's call)
   const v = bestScore(id, S.t.dice);
   if (isMarvelRoll() && S.scores.marvel === 50) {
     S.marvelBonus += 100;
@@ -420,7 +418,8 @@ async function onPick(id) {
   if (!bonusBefore && upperBonus()) { toast('All six pairs! +35 bonus'); burstConfetti(160); sfx.fanfare(); }
   else if (!missedBefore && pairsMissed()) toast('Pairs bonus lost: a pair was scored as 0.');
   const slot = document.querySelector(`.slot[data-id="${id}"]`);
-  slot.classList.remove('just'); void slot.offsetWidth; slot.classList.add('just');
+  slot.classList.remove('just', 'named'); void slot.offsetWidth; slot.classList.add('just', 'named');
+  setTimeout(() => slot.classList.remove('named'), 1500);
   if (v > 0) { burstConfetti(Math.min(70, 12 + v), slot); winFlash(); }
 
   busy = true;

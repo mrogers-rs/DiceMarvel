@@ -924,3 +924,16 @@ body {
 .bulb, .bulb.b, .board.win .bulb { animation: none; }
 .stars { animation: none !important; }
 .slot.gfx::before { animation: none; display: none; }
+/* One-tap scoring: the crest's name flashes as it scores */
+@media (max-width: 720px), (orientation: portrait) and (max-width: 900px) {
+  .slot.shield.named::after {
+    content: attr(data-label); position: absolute; left: 50%; transform: translateX(-50%); top: auto; bottom: calc(100% + 6px); right: auto;
+    width: max-content; white-space: nowrap; z-index: 20; padding: 5px 10px; border-radius: 8px; font: 900 .8rem var(--serif);
+    letter-spacing: .06em; text-transform: uppercase; color: #3a1d02; background: var(--goldbar);
+    box-shadow: 0 4px 12px rgba(0,0,0,.6), 0 0 0 1.5px #5a3408; animation: namefade 1.5s ease both;
+  }
+  .rail-group.shields .slot.shield:first-child.named::after { left: 0; transform: none; }
+  .rail-group.shields .slot.shield:last-child.named::after { left: auto; right: 0; transform: none; }
+}
+@keyframes namefade { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; } }
+.rail #rail-upper .slot .val:empty, .slot.shield .val:empty { display: none; }
