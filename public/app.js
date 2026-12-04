@@ -712,7 +712,7 @@ async function offerLeaderboard(tot) {
 $('btn-board').addEventListener('click', showBoard);
 btnRoll.addEventListener('click', roll);
 btnSecond.addEventListener('click', useSecondChance);
-$('btn-help').addEventListener('click', () => $('dlg-help').showModal());
+$('btn-help').addEventListener('click', () => openHelp());
 $('btn-sound').addEventListener('click', () => {
   soundOn = !soundOn;
   localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off');
@@ -753,7 +753,16 @@ buildDice();
 render();
 if (!localStorage.getItem('dicemarvel.seenHelp')) {
   localStorage.setItem('dicemarvel.seenHelp', '1');
-  $('dlg-help').showModal();
+  openHelp();
+}
+
+// Open the rules at the top, not scrolled down to the button that takes focus.
+function openHelp() {
+  const d = $('dlg-help');
+  d.showModal();
+  d.scrollTop = 0;
+  d.focus({ preventScroll: true });
+  requestAnimationFrame(() => { d.scrollTop = 0; });
 }
 
 // Exposed for automated checks only.
