@@ -1,5 +1,5 @@
 import { DiceTable } from './dice3d.js';
-/* DiceMarvel: a dice-combo game with bonus rolls, Golden Surge, a Dice Genie and a Second Chance. */
+/* DiceMarvel: a dice-combo game with bonus rolls, a random Red Surge, a Dice Genie and a Second Chance. */
 
 // ---------- Randomness (crypto, unbiased) ----------
 function randInt(n) {
@@ -59,15 +59,13 @@ function score5(id, f) {
 }
 
 // Every way to read the current dice as five plain faces:
-// with 6 dice pick any 5, and the golden die (wild) can be read as any face.
+// with 6 dice (Red Surge) pick the best 5. The red die is an ordinary die (stored with `golden: true` for its colour).
 function readings(dice) {
   const out = [];
   const idx = dice.map((_, i) => i);
   const subsets = dice.length === 6 ? idx.map(skip => idx.filter(i => i !== skip)) : [idx];
   for (const sub of subsets) {
-    const g = sub.find(i => dice[i].golden);
-    if (g === undefined) out.push(sub.map(i => dice[i].v));
-    else for (let w = 1; w <= 6; w++) out.push(sub.map(i => (i === g ? w : dice[i].v)));
+    out.push(sub.map(i => dice[i].v));
   }
   return out;
 }
@@ -131,7 +129,6 @@ const secondChanceOffer = () => S.secondChance > 0 && !busy && !S.over && repeat
 // ---------- DOM ----------
 const $ = id => document.getElementById(id);
 const btnRoll = $('btn-roll');
-const btnSurge = $('btn-surge');
 const btnSecond = $('btn-second');
 const feltEl = $('felt');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -144,6 +141,7 @@ function layout() {
   if (!table) return;
   table.interactive = rolled() && !busy && !S.over;
   table.setCupReady(!rolled() && !busy && !S.over);
+  table.setCupTappable(canRoll());
   table.setSurge(S.t.surge);
   if (!busy) table.setHeld(S.t.held);
 }
@@ -180,6 +178,7 @@ function render() {
   $('chance-count').textContent = S.secondChance;
   $('perk-bonus').classList.toggle('spent', S.bonusRolls === 0);
   $('perk-surge').classList.toggle('spent', S.surges === 0 && !S.t.surge);
+  $('surge-label').textContent = S.t.surge ? 'Surge now!' : 'Surges left';
   $('perk-surge').classList.toggle('live', S.t.surge);
   $('perk-chance').classList.toggle('spent', S.secondChance === 0);
   $('perk-genie').classList.toggle('spent', S.genieUsed);
@@ -197,17 +196,13 @@ function render() {
   }
   btnRoll.disabled = !canRoll();
 
-  btnSurge.classList.toggle('active', S.t.surge);
-  btnSurge.querySelector('.btn-main').textContent = S.t.surge ? '✨ SURGE ON' : '✨ SURGE';
-  $('surge-sub').textContent = S.t.surge ? '6 dice · 1 wild' : `${S.surges} left`;
-  btnSurge.disabled = busy || S.over || rolled() || (!S.t.surge && S.surges === 0);
 
   btnSecond.classList.toggle('hidden', !secondChanceOffer());
 
   // Board hint
   const waiting = !rolled() && !busy && !S.over;
   const bh = $('board-hint');
-  bh.textContent = S.over ? 'Game over' : S.t.surge ? 'Golden Surge loaded! Tap the cup' : 'Tap the cup to roll';
+  bh.textContent = S.over ? 'Game over' : 'Tap the cup to roll';
   bh.classList.toggle('off', !(waiting || S.over));
 
   // Rail
@@ -241,7 +236,7 @@ function hintText() {
   if (S.over) return 'Game over. Tap ↻ for a new game.';
   if (busy) return '';
   if (selected) return `Tap ${CAT[selected].name} again to score ${bestScore(selected, S.t.dice)}.`;
-  if (!rolled()) return S.t.surge ? 'Golden Surge: 6 dice, the golden one is wild.' : 'Shake the cup to start your turn.';
+  if (!rolled()) return S.t.surge ? 'Red Surge: 6 dice this turn. Your best 5 count.' : 'Tap the cup to start your turn.';
   if (secondChanceOffer()) return `You already filled ${repeatedCombos().map(id => CAT[id].name).join(', ')}. Second Chance can restart this turn.`;
   if (regularLeft() > 0) return 'Tap dice to keep them, roll again, or pick a slot.';
   if (S.bonusRolls > 0) return 'Out of regular rolls. Spend a bonus roll, or pick a slot.';
@@ -261,20 +256,34 @@ function toggleHold(i) {
   save(); render();
 }
 
-function toggleSurge() {
-  if (rolled() || busy || S.over) return;
-  if (S.t.surge) { S.t.surge = false; S.surges++; }
-  else if (S.surges > 0) { S.t.surge = true; S.surges--; sfx.surge(); burstConfetti(40); }
-  S.t.dice = makeDice(S.t.surge);
+// The Red Surge reveal: a red 6th die drops into the cup before the turn's first roll.
+async function surgeReveal() {
+  S.t.surgePending = false;
+  S.surges--;
+  S.t.surge = true;
+  S.t.dice = makeDice(true);
   S.t.held = [];
+  save();
   buildDice();
-  save(); render();
+  render();
+  const banner = $('surge-banner');
+  banner.classList.remove('hidden', 'go'); void banner.offsetWidth; banner.classList.add('go');
+  bump('perk-surge');
+  sfx.surge();
+  burstConfetti(160);
+  if (table) await table.dropSurgeDie(S.t.dice.length - 1, () => { sfx.fanfare(); burstConfetti(120, table.cupScreenPos()); });
+  else await wait(1200);
+  await wait(250);
+  banner.classList.add('hidden');
 }
 
 async function roll() {
   if (!canRoll()) return;
   selected = null;
   let usedBonus = false;
+  busy = true;
+  if (S.t.rolls === 0 && S.t.surgePending) await surgeReveal();
+  busy = false;
   if (regularLeft() > 0) S.t.rolls++;
   else { S.bonusRolls--; S.t.bonusUsed++; usedBonus = true; bump('perk-bonus'); }
 
@@ -305,7 +314,8 @@ async function roll() {
 
 async function onPick(id) {
   if (busy || S.over || !rolled() || id in S.scores) return;
-  if (selected !== id) { selected = id; sfx.click(); render(); return; }
+  const finalChoice = regularLeft() === 0 && S.bonusRolls === 0; // out of rolls: one tap commits
+  if (selected !== id && !finalChoice) { selected = id; sfx.click(); render(); return; }
   selected = null;
   const v = bestScore(id, S.t.dice);
   if (isMarvelRoll() && S.scores.marvel === 50) {
@@ -350,6 +360,9 @@ function nextTurn() {
   }
   S.turn++;
   S.t = freshTurn(false);
+  // Red Surge: exactly twice per game, on turns 2-13. Each turn draws (crypto) with chance
+  // surges left / turns left, so both are guaranteed to happen and neither is known in advance.
+  if (S.surges > 0 && randInt(TURNS - S.turn + 1) < S.surges) S.t.surgePending = true;
   buildDice();
   save(); render();
 }
@@ -400,7 +413,6 @@ function positionValue(dice) {
 function genieChoice() {
   let pick = null;
   S.t.dice.forEach((d, i) => {
-    if (d.golden) return;
     for (let f = 1; f <= 6; f++) {
       if (f === d.v) continue;
       const trial = S.t.dice.map((x, j) => (j === i ? { ...x, v: f } : x));
@@ -554,7 +566,6 @@ const sfx = (() => {
 
 // ---------- Wiring ----------
 btnRoll.addEventListener('click', roll);
-btnSurge.addEventListener('click', toggleSurge);
 btnSecond.addEventListener('click', useSecondChance);
 $('btn-help').addEventListener('click', () => $('dlg-help').showModal());
 $('btn-sound').addEventListener('click', () => {
@@ -600,4 +611,4 @@ if (!localStorage.getItem('dicemarvel.seenHelp')) {
 window.__dm = { score5, bestScore, get state() { return S; }, get busy() { return busy; },
   // value showing on top of each 3D die, for automated checks
   shown() { return table ? table.dice.map(d => d.group.visible ? table.topValue(d) : 0) : []; },
-  diePos(i) { return table.screenPos(i); } };
+  diePos(i) { return table.screenPos(i); }, cupPos() { return table.cupScreenPos(); } };

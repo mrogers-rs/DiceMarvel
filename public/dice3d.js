@@ -42,14 +42,14 @@ const PIPS = {
 function faceTexture(v, golden) {
   return canvasTex(256, 256, (g, w) => {
     const bg = g.createRadialGradient(w * .35, w * .3, 10, w * .5, w * .5, w * .75);
-    if (golden) { bg.addColorStop(0, '#fff3c2'); bg.addColorStop(.55, '#ffcf5a'); bg.addColorStop(1, '#d8952a'); }
+    if (golden) { bg.addColorStop(0, '#ff8a8a'); bg.addColorStop(.55, '#e01b30'); bg.addColorStop(1, '#7d0716'); }
     else { bg.addColorStop(0, '#ffffff'); bg.addColorStop(.6, '#f6f2ff'); bg.addColorStop(1, '#ddd5f5'); }
     g.fillStyle = bg; g.fillRect(0, 0, w, w);
     const r = v === 1 ? w * .12 : w * .085;
     for (const [x, y] of PIPS[v]) {
       const px = x * w, py = y * w;
       const pg = g.createRadialGradient(px - r * .3, py - r * .3, r * .1, px, py, r);
-      if (golden) { pg.addColorStop(0, '#7a3f00'); pg.addColorStop(1, '#2e1400'); }
+      if (golden) { pg.addColorStop(0, '#fff8e0'); pg.addColorStop(1, '#ffc94a'); }
       else if (v === 1) { pg.addColorStop(0, '#ff5d80'); pg.addColorStop(1, '#9c0d33'); }
       else { pg.addColorStop(0, '#3d2f7a'); pg.addColorStop(1, '#120a30'); }
       g.fillStyle = pg; g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill();
@@ -150,7 +150,7 @@ export class DiceTable {
     const fill = new THREE.DirectionalLight(0xfff6ea, 0.9);
     fill.position.set(0, 10, 12);
     s.add(rim, fill);
-    this.glow = new THREE.PointLight(0xffc94a, 0, 6, 1.5);
+    this.glow = new THREE.PointLight(0xff3344, 0, 6, 1.5);
     s.add(this.glow);
 
     // Felt
@@ -237,6 +237,39 @@ export class DiceTable {
   }
   setSurge(on) { this.surge = on; }
   setCupReady(on) { this.cupReady = on; }
+  setCupTappable(on) { this.cupTappable = on; }
+  cupScreenPos() {
+    const v = this.cupMouth(this.cupRest, new THREE.Quaternion()).project(this.camera);
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+  }
+  // Red Surge: the extra die falls from above, spinning, into the cup; the cup jolts as it lands.
+  async dropSurgeDie(i, onLand) {
+    const d = this.dice[i];
+    const mouth = this.cupMouth(this.cupRest, new THREE.Quaternion());
+    const start = mouth.clone().add(new THREE.Vector3(-1.2, 7, 2.5));
+    d.group.visible = true; d.anim = true;
+    const axis = new THREE.Vector3(1, 0.4, 0.3).normalize();
+    await this.tween(1050, (e, sec, t) => {
+      d.group.position.lerpVectors(start, mouth, e);
+      d.group.position.y += Math.sin(Math.PI * t) * 1.2;
+      d.group.quaternion.setFromAxisAngle(axis, t * Math.PI * 5);
+      d.group.scale.setScalar(t < 0.85 ? 1.25 : 1.25 - (t - 0.85) / 0.15 * 0.6);
+      d.mats.forEach(m => m.emissive.setRGB(0.5 + 0.4 * Math.sin(t * 30), 0.02, 0.04));
+    }, ease.in);
+    d.group.visible = false; d.group.scale.setScalar(1); d.anim = false; d.state = 'cup';
+    d.mats.forEach(m => m.emissive.setHex(0x3a0006));
+    onLand && onLand();
+    this.busyCup = true;
+    const rest = this.cupRest.clone();
+    await this.tween(500, (e, sec, t) => {
+      const k = Math.sin(t * Math.PI * 4) * (1 - t);
+      this.cup.position.set(rest.x, rest.y - 0.15 * Math.abs(k), rest.z);
+      this.cup.scale.set(CUP_SCALE * (1 + 0.08 * k), CUP_SCALE * (1 - 0.1 * k), CUP_SCALE * (1 + 0.08 * k));
+    }, x => x);
+    this.cup.scale.setScalar(CUP_SCALE); this.cup.position.copy(rest);
+    this.busyCup = false;
+  }
 
   // ---------- Layout ----------
   resize() {
@@ -323,8 +356,8 @@ export class DiceTable {
   makeDie(golden) {
     const geo = this.dieGeo || (this.dieGeo = new RoundedBoxGeometry(1, 1, 1, 5, 0.14));
     const mats = MAT_ORDER.map(v => new THREE.MeshStandardMaterial({
-      map: faceTexture(v, golden), roughness: golden ? .28 : .32, metalness: golden ? .55 : 0,
-      emissive: golden ? 0x3a2200 : 0x000000,
+      map: faceTexture(v, golden), roughness: golden ? .25 : .32, metalness: golden ? .2 : 0,
+      emissive: golden ? 0x3a0006 : 0x000000,
     }));
     const mesh = new THREE.Mesh(geo, mats);
     mesh.castShadow = true; mesh.receiveShadow = true;
@@ -624,7 +657,7 @@ export class DiceTable {
       const hit = this.raycaster.intersectObjects(meshes, false)[0];
       if (hit) return { die: this.dice.findIndex(d => d.mesh === hit.object) };
     }
-    if (this.cupReady && this.raycaster.intersectObject(this.cup, true)[0]) return { cup: true };
+    if (this.cupTappable && this.raycaster.intersectObject(this.cup, true)[0]) return { cup: true };
     return null;
   }
   handleTap(e) {
@@ -660,7 +693,7 @@ export class DiceTable {
       this.cup.position.y = this.cupRest.y + w * 0.08;
     }
     const g = this.surge ? 0.55 + Math.sin(time * 5) * 0.25 : 0;
-    this.gold.emissive.setRGB(g * 0.9, g * 0.6, g * 0.1);
+    this.gold.emissive.setRGB(g * 0.9, g * 0.12, g * 0.1);
     this.glow.intensity = this.surge ? 6 + Math.sin(time * 5) * 3 : 0;
     this.glow.position.copy(this.cup.position).add(new THREE.Vector3(0, 1.2, 0.8));
   }

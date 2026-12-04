@@ -33,8 +33,8 @@
           <div class="perk" id="perk-bonus" title="Bonus rolls: extra rolls past the usual 3, for the whole game">
             <span class="perk-icon">🎲</span><b id="bonus-count">3</b><span class="perk-label">Bonus rolls</span>
           </div>
-          <div class="perk" id="perk-surge" title="Golden Surge: roll 6 dice this turn, one golden and wild">
-            <span class="perk-icon">✨</span><b id="surge-count">2</b><span class="perk-label">Golden Surge</span>
+          <div class="perk" id="perk-surge" title="Red Surge: twice per game a red 6th die joins a turn">
+            <span class="perk-icon">🔴</span><b id="surge-count">2</b><span class="perk-label" id="surge-label">Surges left</span>
           </div>
           <div class="perk" id="perk-chance" title="Second Chance: restart a turn once per game">
             <span class="perk-icon">🔁</span><b id="chance-count">1</b><span class="perk-label">Second Chance</span>
@@ -52,7 +52,6 @@
         <p id="hint" class="hint" aria-live="polite">Tap Roll to start your turn.</p>
 
         <div class="controls">
-          <button id="btn-surge" class="btn btn-gold" type="button"><span class="btn-main">✨ Surge</span><span class="btn-sub" id="surge-sub">2 left</span></button>
           <button id="btn-roll" class="btn btn-roll" type="button"><span class="btn-main" id="roll-main">ROLL</span><span class="btn-sub" id="roll-sub">3 rolls</span></button>
         </div>
         <button id="btn-second" class="btn btn-chance hidden" type="button">🔁 Second Chance: restart this turn</button>
@@ -71,6 +70,10 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="surge-banner" class="surge-banner hidden" aria-live="assertive">
+    <div class="sb-title">RED SURGE!</div>
+    <div class="sb-line">A red 6th die joins this turn</div>
+  </div>
 
   <div id="genie" class="genie-overlay hidden" aria-live="assertive">
     <div class="genie-glow"></div>
@@ -85,11 +88,11 @@
 
   <dialog id="dlg-help" class="dialog">
     <h2>How to play DiceMarvel</h2>
-    <p>Fill all 13 slots on the right. Each turn you get <b>3 rolls</b>. Tap dice to move them to the keep tray at the front of the table between rolls, then tap a slot to score.</p>
+    <p>Fill all 13 slots on the right. Each turn you get <b>3 rolls</b>. Tap the cup to roll. Tap dice to move them to the keep tray at the front of the table, then tap a slot to score (tap once to pick, again to confirm; when you are out of rolls, one tap scores).</p>
     <h3>🎲 Bonus rolls</h3>
     <p>You start the game with <b>3 bonus rolls</b>. After your 3rd roll in a turn you can spend one to roll again. Spend as many as you have in a single turn if you like.</p>
-    <h3>✨ Golden Surge</h3>
-    <p>Twice per game, before your first roll of a turn, start a Golden Surge. That turn you roll <b>6 dice</b>, and one of them is <b>golden</b>. The golden die is <b>wild</b>: when you score, it becomes whatever face helps most. Each slot scores your <b>best 5 of the 6 dice</b>.</p>
+    <h3>🔴 Red Surge</h3>
+    <p>Twice per game, on the first roll of a random turn (never the first turn), a Red Surge hits: a <b>red 6th die</b> drops into the cup. You can't predict which turns. That turn you roll <b>6 dice</b>. The red die is an ordinary die; the extra die simply improves your chances, because each slot scores your <b>best 5 of the 6 dice</b>.</p>
     <p>Roll <b>six of a kind</b> (all six showing the same face) during a Surge and you earn an extra bonus roll, once per turn.</p>
     <h3>🧞 The Dice Genie</h3>
     <p>Once per game, at a truly random moment, the Dice Genie shows up and turns one of your dice into the face that helps you most. You never know when.</p>
