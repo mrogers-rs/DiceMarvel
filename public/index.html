@@ -50,24 +50,23 @@
         <div id="board" class="board">
           <div id="marquee" class="marquee" aria-hidden="true"></div>
           <div id="felt" class="felt"></div>
-          <p id="board-hint" class="board-hint">Tap the cup or press Roll</p>
+          <p id="board-hint" class="board-hint">Tap the cup to roll</p>
+          <div id="roll-status" class="roll-status" aria-live="polite"></div>
         </div>
 
         <p id="hint" class="hint" aria-live="polite">Tap Roll to start your turn.</p>
 
-        <div class="controls">
-          <button id="btn-roll" class="btn btn-roll" type="button"><span class="btn-main" id="roll-main">ROLL</span><span class="btn-sub" id="roll-sub">3 rolls</span></button>
-        </div>
+        <button id="btn-roll" class="hidden" type="button" aria-label="Roll"><span id="roll-main"></span><span id="roll-sub"></span></button>
         <button id="btn-second" class="btn btn-chance hidden" type="button">🔁 Second Chance: restart this turn</button>
       </section>
 
       <aside class="rail" aria-label="Scorecard">
         <div class="rail-head">Pairs</div>
         <div id="rail-upper" class="rail-group"></div>
-        <div class="rail-extra"><span class="rx-l">Bonus <small>all 6 → 35</small></span><span id="upper-progress">0/6</span></div>
+        <div class="rail-extra" id="extra-upper"><span class="rx-l">Bonus <small>all 6 → 35</small></span><span id="upper-progress">0/6</span></div>
         <div class="rail-head">Lower</div>
         <div id="rail-lower" class="rail-group shields"></div>
-        <div class="rail-extra"><span class="rx-l">Marvel bonus</span><span id="marvel-bonus">0</span></div>
+        <div class="rail-extra" id="extra-lower"><span class="rx-l">Marvel bonus</span><span id="marvel-bonus">0</span></div>
         <div class="rail-total"><span>Total</span><span id="total">0</span></div>
       </aside>
     </main>

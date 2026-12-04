@@ -142,7 +142,7 @@ function buildDice() { table && table.setDice(S.t.dice, S.t.held, rolled()); }
 function layout() {
   if (!table) return;
   table.interactive = rolled() && !busy && !S.over;
-  table.setCupReady(!rolled() && !busy && !S.over);
+  table.setCupReady(canRoll());
   table.setCupTappable(canRoll());
   table.setSurge(S.t.surge);
   if (!busy) table.setHeld(S.t.held);
@@ -271,6 +271,16 @@ function render() {
     btnRoll.classList.add('bonus');
   }
   btnRoll.disabled = !canRoll();
+  // Rolls-left counter on the board (the cup is the roll button)
+  const rs = $('roll-status');
+  let pips = '';
+  for (let k = 0; k < 3; k++) pips += `<span class="rp${k < S.t.rolls ? ' used' : ''}"></span>`;
+  for (let k = 0; k < S.t.bonusUsed; k++) pips += '<span class="rp bonus used"></span>';
+  const label = S.over ? '' : regularLeft() > 0 ? `${regularLeft()} roll${regularLeft() === 1 ? '' : 's'} left`
+    : S.bonusRolls > 0 ? `Bonus roll ready (${S.bonusRolls})` : 'No rolls left: pick a slot';
+  rs.innerHTML = `<span class="rp-row">${pips}</span><span class="rs-l">${label}</span>`;
+  rs.classList.toggle('bonus', regularLeft() === 0 && S.bonusRolls > 0);
+  rs.classList.toggle('done', !canRoll() && !busy);
 
 
   btnSecond.classList.toggle('hidden', !secondChanceOffer());
@@ -313,8 +323,8 @@ function hintText() {
   if (selected) return `Tap ${CAT[selected].name} again to score ${bestScore(selected, S.t.dice)}.`;
   if (!rolled()) return S.t.surge ? 'Red Surge: 6 dice this turn. Your best 5 count.' : 'Tap the cup to start your turn.';
   if (secondChanceOffer()) return `You already filled ${repeatedCombos().map(id => CAT[id].name).join(', ')}. Second Chance can restart this turn.`;
-  if (regularLeft() > 0) return 'Tap dice to keep them, roll again, or pick a slot.';
-  if (S.bonusRolls > 0) return 'Out of regular rolls. Spend a bonus roll, or pick a slot.';
+  if (regularLeft() > 0) return 'Tap dice to keep them, tap the cup to roll again, or pick a slot.';
+  if (S.bonusRolls > 0) return 'Out of regular rolls. Tap the cup to spend a bonus roll, or pick a slot.';
   return 'Pick a slot to score.';
 }
 

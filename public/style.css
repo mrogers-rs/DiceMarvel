@@ -773,3 +773,62 @@ body {
   box-shadow: 0 2px 0 #5a3408, inset 4px 0 0 #c8902c;
 }
 .rail .slot:not(.gfx):not(.shield).filled .nm { color: var(--ink); }
+
+/* Roll counter on the board (the cup is the roll button) */
+.controls { display: none; }
+.roll-status {
+  position: absolute; left: 22px; top: 22px; z-index: 4; pointer-events: none; display: flex; align-items: center; gap: 8px;
+  padding: 5px 12px 5px 9px; border-radius: 999px; font: 800 .72rem var(--serif); letter-spacing: .06em; color: #fff2cc;
+  background: rgba(20,4,26,.72); border: 1.5px solid rgba(244,207,106,.7); box-shadow: 0 4px 12px rgba(0,0,0,.45);
+}
+.roll-status:empty { display: none; }
+.rp-row { display: flex; gap: 4px; }
+.rp { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--g2); background: transparent; }
+.rp.used { background: radial-gradient(circle at 35% 30%, #fff6cf, var(--g2) 50%, var(--g3)); }
+.rp.bonus.used { background: radial-gradient(circle at 35% 30%, #e0c0ff, #8a2fd6); border-color: #c79bff; }
+.roll-status.bonus { border-color: #c79bff; box-shadow: 0 0 14px rgba(155,77,255,.6); }
+.roll-status.done { color: #ffb3c0; }
+@media (max-width: 720px) { .roll-status { left: 14px; top: 14px; font-size: .6rem; padding: 4px 9px 4px 7px; gap: 6px; } .rp { width: 8px; height: 8px; } }
+
+/* ---------- Portrait: board on top, slots in two rows across the bottom ---------- */
+@media (orientation: portrait) and (max-width: 900px) {
+  .table { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
+  .play { gap: 6px; }
+  .board { min-height: 0; }
+  .rail {
+    overflow: visible; padding: 8px 8px 6px; gap: 6px; border-radius: 18px;
+    display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "up up" "lo lo" "ex1 ex2";
+  }
+  .rail-head, .rail-total { display: none; }
+  #rail-upper { grid-area: up; display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  #rail-lower { grid-area: lo; }
+  #extra-upper { grid-area: ex1; }
+  #extra-lower { grid-area: ex2; }
+  .rail-extra { padding: 0 4px; font-size: .62rem; }
+  .rail-extra small { display: inline; }
+  /* Pairs as compact tiles: die face on top, score underneath */
+  .rail #rail-upper .slot {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 5px 2px 4px; min-height: 0; border-radius: 10px; flex: none;
+  }
+  .rail #rail-upper .slot .ico { width: 28px; height: 28px; grid-row: auto; }
+  .rail #rail-upper .slot .ico.mini .pip { width: 4px; height: 4px; }
+  .rail #rail-upper .slot .nm { display: none; }
+  .rail #rail-upper .slot .val { font-size: .95rem; min-width: 0; text-align: center; line-height: 1; min-height: 1em; }
+  .rail #rail-upper .slot.filled .val { padding: 1px 7px; font-size: .8rem; }
+  .rail #rail-upper .slot.selected::after { content: "TAP"; top: 2px; right: 3px; bottom: auto; font-size: .42rem; }
+  .rail #rail-upper .slot.filled { box-shadow: 0 2px 0 #5a3408, inset 0 -3px 0 #c8902c; }
+  /* Shields: all seven in one row */
+  .rail-group.shields { grid-template-columns: repeat(7, 1fr); gap: 2px; padding: 4px 0 0; }
+  .rail-group.shields .slot.shield:last-child { grid-column: auto; }
+  .slot.shield .crest-wrap { width: min(50px, 12.5vw); height: min(56px, 14vw); }
+  .slot.shield .rib { margin-top: -9px; padding: 1px 4px; font-size: .4rem; letter-spacing: 0; }
+  .slot.shield .val { min-width: 18px; height: 16px; font-size: .62rem; padding: 0 3px; top: -4px; right: -5px; }
+  .logo { display: block; }
+}
+@media (orientation: portrait) and (min-width: 600px) and (max-width: 900px) {
+  .rail #rail-upper .slot .ico { width: 36px; height: 36px; }
+  .slot.shield .crest-wrap { width: 70px; height: 78px; }
+  .slot.shield .rib { font-size: .55rem; padding: 2px 8px; }
+  .slot.shield .val { min-width: 24px; height: 20px; font-size: .8rem; }
+}
