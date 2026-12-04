@@ -14,12 +14,12 @@ const rollFace = () => randInt(6) + 1;
 
 // ---------- Categories ----------
 const UPPER = [
-  { id: 'ones', name: 'Ones', face: 1 },
-  { id: 'twos', name: 'Twos', face: 2 },
-  { id: 'threes', name: 'Threes', face: 3 },
-  { id: 'fours', name: 'Fours', face: 4 },
-  { id: 'fives', name: 'Fives', face: 5 },
-  { id: 'sixes', name: 'Sixes', face: 6 },
+  { id: 'ones', name: 'Pair of 1s', sub: 'Two 1s · 2', face: 1 },
+  { id: 'twos', name: 'Pair of 2s', sub: 'Two 2s · 4', face: 2 },
+  { id: 'threes', name: 'Pair of 3s', sub: 'Two 3s · 6', face: 3 },
+  { id: 'fours', name: 'Pair of 4s', sub: 'Two 4s · 8', face: 4 },
+  { id: 'fives', name: 'Pair of 5s', sub: 'Two 5s · 10', face: 5 },
+  { id: 'sixes', name: 'Pair of 6s', sub: 'Two 6s · 12', face: 6 },
 ];
 const LOWER = [
   { id: 'three', name: 'Three Alike', sub: 'Total of all dice' },
@@ -28,7 +28,7 @@ const LOWER = [
   { id: 'short', name: 'Short Run', sub: '4 in a row · 30' },
   { id: 'long', name: 'Long Run', sub: '5 in a row · 40' },
   { id: 'marvel', name: 'Marvel', sub: '5 alike · 50' },
-  { id: 'any', name: 'Anything', sub: 'Total of all dice' },
+  { id: 'any', name: 'Hot Mess', sub: 'Total of all dice' },
 ];
 const ALL = [...UPPER, ...LOWER];
 const CAT = Object.fromEntries(ALL.map(c => [c.id, c]));
@@ -45,7 +45,7 @@ function score5(id, f) {
   const run = (a, len) => { for (let i = 0; i < len; i++) if (!has(a + i)) return false; return true; };
   switch (id) {
     case 'ones': case 'twos': case 'threes': case 'fours': case 'fives': case 'sixes': {
-      const face = CAT[id].face; return counts[face] * face;
+      const face = CAT[id].face; return counts[face] >= 2 ? face * 2 : 0;
     }
     case 'three': return max >= 3 ? sum : 0;
     case 'four': return max >= 4 ? sum : 0;
@@ -77,8 +77,8 @@ function bestScore(id, dice) {
 
 
 const ICON = { three: '3×', four: '4×', house: 'FH', short: 'SR', long: 'LR', marvel: '★', any: 'Σ' };
-const SHORT = { ones: 'Ones', twos: 'Twos', threes: 'Threes', fours: 'Fours', fives: 'Fives', sixes: 'Sixes',
-  three: '3 Alike', four: '4 Alike', house: 'Full Hse', short: 'Short Run', long: 'Long Run', marvel: 'Marvel', any: 'Anything' };
+const SHORT = { ones: 'Pair 1s', twos: 'Pair 2s', threes: 'Pair 3s', fours: 'Pair 4s', fives: 'Pair 5s', sixes: 'Pair 6s',
+  three: '3 Alike', four: '4 Alike', house: 'Full Hse', short: 'Short Run', long: 'Long Run', marvel: 'Marvel', any: 'Hot Mess' };
 
 // ---------- State ----------
 const SAVE_KEY = 'dicemarvel.game.v1';
@@ -116,7 +116,9 @@ const rolled = () => S.t.rolls > 0;
 const regularLeft = () => 3 - S.t.rolls;
 const canRoll = () => !S.over && !busy && (regularLeft() > 0 || S.bonusRolls > 0) && !(rolled() && S.t.held.length === S.t.dice.length);
 const upperSum = () => UPPER.reduce((a, c) => a + (S.scores[c.id] || 0), 0);
-const upperBonus = () => (upperSum() >= 63 ? 35 : 0);
+const pairsMade = () => UPPER.filter(c => S.scores[c.id] > 0).length;
+const pairsMissed = () => UPPER.some(c => S.scores[c.id] === 0);
+const upperBonus = () => (pairsMade() === UPPER.length ? 35 : 0); // only if every pair is made
 const lowerSum = () => LOWER.reduce((a, c) => a + (S.scores[c.id] || 0), 0);
 const total = () => upperSum() + upperBonus() + lowerSum() + S.marvelBonus;
 const isMarvelRoll = () => rolled() && bestScore('marvel', S.t.dice) === 50;
@@ -149,6 +151,16 @@ async function throwDice(indices) { if (table) await table.roll(indices, indices
 async function sweepDice() { if (table) await table.sweep(); }
 
 // ---------- Rail ----------
+const miniDie = (v, cls = '') => `<span class="md f${v} ${cls}">${Array.from({ length: 9 }, (_, p) => `<span class="pip p${p + 1}"></span>`).join('')}</span>`;
+const COMBO_ART = {
+  three: [3, 3, 3].map(v => miniDie(v)).join(''),
+  four: [4, 4, 4, 4].map(v => miniDie(v)).join(''),
+  house: [2, 2].map(v => miniDie(v)).join('') + '<span class="plus">+</span>' + [5, 5, 5].map(v => miniDie(v)).join(''),
+  short: [1, 2, 3, 4].map(v => miniDie(v)).join('<span class="arrow"></span>'),
+  long: [2, 3, 4, 5, 6].map(v => miniDie(v)).join(''),
+  marvel: [6, 6, 6, 6, 6].map(v => miniDie(v, 'gold')).join(''),
+  any: [5, 1, 6, 2, 4].map((v, k) => miniDie(v, `tilt${k}`)).join(''),
+};
 function buildRail() {
   for (const [groupId, list] of [['rail-upper', UPPER], ['rail-lower', LOWER]]) {
     const g = $(groupId);
@@ -158,6 +170,16 @@ function buildRail() {
       b.type = 'button';
       b.className = 'slot';
       b.dataset.id = c.id;
+      if (!c.face) {
+        // Bottom section: a picture of the combo instead of an icon + text
+        b.className = `slot gfx t-${c.id}`;
+        b.title = `${c.name} (${c.sub})`;
+        b.setAttribute('aria-label', `${c.name}, ${c.sub}`);
+        b.innerHTML = `<span class="art">${COMBO_ART[c.id]}</span><span class="val"></span>`;
+        b.addEventListener('click', () => onPick(c.id));
+        g.appendChild(b);
+        continue;
+      }
       const ico = c.face
         ? `<span class="ico mini f${c.face}">${Array.from({ length: 9 }, (_, p) => `<span class="pip p${p + 1}"></span>`).join('')}</span>`
         : `<span class="ico low">${ICON[c.id]}</span>`;
@@ -225,7 +247,7 @@ function render() {
       el.classList.add(v > 0 ? 'preview' : 'zero');
     } else val.textContent = '';
   }
-  $('upper-progress').textContent = upperBonus() ? '+35' : `${upperSum()}/63`;
+  $('upper-progress').textContent = upperBonus() ? '+35' : pairsMissed() ? 'missed' : `${pairsMade()}/6`;
   $('marvel-bonus').textContent = S.marvelBonus;
   $('total').textContent = total();
   $('hint').textContent = hintText();
@@ -324,11 +346,12 @@ async function onPick(id) {
     burstConfetti(140);
     sfx.fanfare();
   }
-  const upperBefore = upperSum();
+  const bonusBefore = upperBonus(), missedBefore = pairsMissed();
   S.scores[id] = v;
   sfx.score(v);
   if (id === 'marvel' && v === 50) { burstConfetti(220); toast('MARVEL! 50 points'); sfx.fanfare(); }
-  if (upperBefore < 63 && upperSum() >= 63) { toast('Upper bonus earned! +35'); burstConfetti(120); }
+  if (!bonusBefore && upperBonus()) { toast('All six pairs! +35 bonus'); burstConfetti(160); sfx.fanfare(); }
+  else if (!missedBefore && pairsMissed()) toast('Pairs bonus lost: a pair was scored as 0.');
   const slot = document.querySelector(`.slot[data-id="${id}"]`);
   slot.classList.remove('just'); void slot.offsetWidth; slot.classList.add('just');
   if (v > 0) burstConfetti(Math.min(60, 10 + v), slot);
@@ -387,7 +410,7 @@ async function useSecondChance() {
 // Visits exactly once per game. After every roll we draw from crypto randomness with probability
 // 1 / (regular rolls still possible this game), so each roll slot is equally likely and nothing is
 // decided in advance. If it still hasn't come by the final turn, it arrives on that turn's first roll.
-const PAR = { ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18, three: 17, four: 12, house: 14, short: 18, long: 14, marvel: 12, any: 22 };
+const PAR = { ones: 0, twos: 1, threes: 2, fours: 3, fives: 4, sixes: 5, three: 17, four: 12, house: 14, short: 18, long: 14, marvel: 12, any: 22 };
 
 function genieShouldAppear() {
   if (S.genieUsed) return false;
