@@ -2,7 +2,7 @@
 
 A simple web page that rolls one six-sided die.
 
-Static site in `public/`, no build step. Deployed to Cloudflare from `main`.
+Static site in `public/`, no build step. Cloudflare Pages deploys it from `main`
+(build command empty, build output directory `public`).
 
-- Cloudflare Workers (Git integration): build command empty, deploy command `npx wrangler deploy` (uses `wrangler.jsonc`).
-- Cloudflare Pages: build command empty, output directory `public`.
+Live: https://dicemarvel.pages.dev/
