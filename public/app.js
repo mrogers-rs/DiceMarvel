@@ -77,34 +77,21 @@ function bestScore(id, dice) {
   return best;
 }
 
+
+const ICON = { three: '3×', four: '4×', house: 'FH', short: 'SR', long: 'LR', marvel: '★', any: 'Σ' };
+const SHORT = { ones: 'Ones', twos: 'Twos', threes: 'Threes', fours: 'Fours', fives: 'Fives', sixes: 'Sixes',
+  three: '3 Alike', four: '4 Alike', house: 'Full Hse', short: 'Short Run', long: 'Long Run', marvel: 'Marvel', any: 'Anything' };
+
 // ---------- State ----------
 const SAVE_KEY = 'dicemarvel.game.v1';
 const BEST_KEY = 'dicemarvel.best';
 const SOUND_KEY = 'dicemarvel.sound';
 
 function newGame() {
-  return {
-    scores: {},          // id -> number
-    bonusRolls: 3,
-    surges: 2,
-    secondChance: 1,
-    genieUsed: false,
-    marvelBonus: 0,
-    turn: 1,
-    over: false,
-    t: freshTurn(false),
-  };
+  return { scores: {}, bonusRolls: 3, surges: 2, secondChance: 1, genieUsed: false, marvelBonus: 0, turn: 1, over: false, t: freshTurn(false) };
 }
 function freshTurn(surge) {
-  return {
-    surge,               // Golden Surge active this turn
-    rolls: 0,            // regular rolls used (max 3)
-    bonusUsed: 0,        // bonus rolls spent this turn
-    dice: makeDice(surge),
-    held: [],
-    sixAwarded: false,
-    restarted: false,
-  };
+  return { surge, rolls: 0, bonusUsed: 0, dice: makeDice(surge), held: [], sixAwarded: false };
 }
 function makeDice(surge) {
   const n = surge ? 6 : 5;
@@ -114,8 +101,8 @@ function makeDice(surge) {
 let S = load() || newGame();
 let best = Number(localStorage.getItem(BEST_KEY) || 0);
 let soundOn = localStorage.getItem(SOUND_KEY) !== 'off';
-let busy = false;        // animation in progress
-let selected = null;     // category awaiting confirm tap
+let busy = false;
+let selected = null;
 
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }
 function load() {
@@ -135,8 +122,6 @@ const upperBonus = () => (upperSum() >= 63 ? 35 : 0);
 const lowerSum = () => LOWER.reduce((a, c) => a + (S.scores[c.id] || 0), 0);
 const total = () => upperSum() + upperBonus() + lowerSum() + S.marvelBonus;
 const isMarvelRoll = () => rolled() && bestScore('marvel', S.t.dice) === 50;
-
-// Lower boxes already filled whose combo the dice currently show (Chance-style "Anything" never counts).
 function repeatedCombos() {
   if (!rolled()) return [];
   return LOWER_IDS.filter(id => id !== 'any' && id in S.scores && bestScore(id, S.t.dice) > 0);
@@ -145,50 +130,226 @@ const secondChanceOffer = () => S.secondChance > 0 && !busy && !S.over && repeat
 
 // ---------- DOM ----------
 const $ = id => document.getElementById(id);
-const tray = $('tray');
 const btnRoll = $('btn-roll');
 const btnSurge = $('btn-surge');
 const btnSecond = $('btn-second');
+const boardEl = $('board');
+const feltEl = $('felt');
+const keepEl = $('keep');
+const cupEl = $('cup');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const rnd = () => randInt(1 << 30) / (1 << 30);
 
-function buildSheet() {
-  for (const [tableId, list] of [['sheet-upper', UPPER], ['sheet-lower', LOWER]]) {
-    const t = $(tableId);
-    t.innerHTML = '';
+// ---------- Board: cup, felt, 3D dice ----------
+let ds = 60;          // die size in px
+let dieEls = [];      // one element per die
+let pos = [];         // landing spot per die on the felt, as fractions {x, y, r}; null = still in the cup
+
+const FACE_ROT = { 0: [0, 0], 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0] };
+const cubeT = (x, y, z = 0) => `rotateX(${x}deg) rotateY(${y}deg) rotateZ(${z}deg)`;
+const faceT = v => cubeT(...FACE_ROT[v]);
+const boxT = (x, y, r = 0, s = 1) => `translate(${(x - ds / 2).toFixed(1)}px, ${(y - ds / 2).toFixed(1)}px) rotate(${r.toFixed(1)}deg) scale(${s})`;
+
+function rel(el) {
+  const b = boardEl.getBoundingClientRect(), r = el.getBoundingClientRect();
+  return { x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height };
+}
+function sizeBoard() {
+  const b = boardEl.getBoundingClientRect();
+  ds = Math.round(Math.max(30, Math.min(72, b.width / 6.8, b.height / 4.6)));
+  boardEl.style.setProperty('--ds', ds + 'px');
+}
+function cupCenter() { const c = rel(cupEl); return { x: c.x + c.w / 2, y: c.y + c.h * 0.4 }; }
+
+function buildDice() {
+  dieEls.forEach(e => e.remove());
+  dieEls = S.t.dice.map((d, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'die3d instant' + (d.golden ? ' golden' : '');
+    let faces = '';
+    for (const f of [1, 2, 3, 4, 5, 6]) {
+      faces += `<div class="face f${f}">` + Array.from({ length: 9 }, (_, p) => `<span class="pip p${p + 1}"></span>`).join('') + '</div>';
+    }
+    b.innerHTML = `<div class="shadow"></div><div class="cube">${faces}</div>`;
+    b.addEventListener('click', () => toggleHold(i));
+    boardEl.appendChild(b);
+    return b;
+  });
+  pos = S.t.dice.map(() => null);
+  if (rolled()) { // restoring a saved turn: scatter the loose dice without animation
+    const g = rel(feltEl);
+    const free = S.t.dice.map((_, i) => i).filter(i => !S.t.held.includes(i));
+    pickSpots(free, g);
+  }
+  layout(true);
+  requestAnimationFrame(() => dieEls.forEach(e => e.classList.remove('instant')));
+}
+
+function pickSpots(indices, g) {
+  const c = rel(cupEl);
+  const m = ds * 0.75;
+  const placed = [];
+  for (const i of indices) {
+    let bestSpot = null, bestD = -1;
+    for (let tries = 0; tries < 60; tries++) {
+      const x = m + rnd() * (g.w - 2 * m), y = m + rnd() * (g.h - 2 * m);
+      const ax = g.x + x, ay = g.y + y;
+      if (ax > c.x - ds * 0.6 && ay < c.y + c.h + ds * 0.4) continue; // keep clear of the cup
+      let dmin = Infinity;
+      for (const p of placed) dmin = Math.min(dmin, Math.hypot(p.x - x, p.y - y));
+      if (dmin > ds * 1.45) { bestSpot = { x, y }; break; }
+      if (dmin > bestD) { bestD = dmin; bestSpot = { x, y }; }
+    }
+    if (!bestSpot) bestSpot = { x: g.w * 0.4, y: g.h * 0.5 };
+    placed.push(bestSpot);
+    pos[i] = { x: bestSpot.x / g.w, y: bestSpot.y / g.h, r: (rnd() - 0.5) * 50 };
+  }
+}
+
+function target(i) {
+  if (S.t.held.includes(i)) {
+    const k = rel(keepEl);
+    const order = [...S.t.held].sort((a, b) => a - b);
+    const n = order.indexOf(i), gap = ds * 1.08;
+    return { x: k.x + k.w / 2 + (n - (order.length - 1) / 2) * gap, y: k.y + k.h / 2, r: 0, show: true };
+  }
+  if (pos[i]) { const f = rel(feltEl); return { x: f.x + pos[i].x * f.w, y: f.y + pos[i].y * f.h, r: pos[i].r, show: true }; }
+  const c = cupCenter();
+  return { x: c.x, y: c.y, r: 0, show: false };
+}
+
+function layout(instant) {
+  dieEls.forEach((el, i) => {
+    if (instant) el.classList.add('instant');
+    const t = target(i);
+    el.style.transform = boxT(t.x, t.y, t.r, t.show ? 1 : 0.3);
+    el.style.opacity = t.show ? 1 : 0;
+    el.style.zIndex = S.t.held.includes(i) ? 4 : 3;
+    el.querySelector('.cube').style.transform = faceT(S.t.dice[i].v);
+    el.classList.toggle('held', S.t.held.includes(i));
+    el.disabled = !rolled() || busy || S.over;
+    el.setAttribute('aria-label', `${S.t.dice[i].golden ? 'Golden die' : 'Die'} ${S.t.dice[i].v || 'in cup'}${S.t.held.includes(i) ? ', kept' : ''}`);
+    if (instant) requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('instant')));
+  });
+}
+
+async function throwDice(indices) {
+  const f = rel(feltEl);
+  indices.forEach(i => { pos[i] = null; });
+  pickSpots(indices, f);
+  if (reduced) { layout(true); sfx.roll(indices.length); return; }
+
+  // 0. Scoop any loose dice being rerolled back into the cup
+  const cc = cupCenter();
+  const scoop = indices.filter(i => dieEls[i].style.opacity !== '0').map((i, k) => {
+    const el = dieEls[i];
+    return el.animate([{ transform: el.style.transform, opacity: 1 }, { transform: boxT(cc.x, cc.y, 0, 0.3), opacity: 0 }],
+      { duration: 300, delay: k * 25, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'forwards' });
+  });
+  if (scoop.length) { sfx.sweep(); await Promise.all(scoop.map(a => a.finished)); }
+  indices.forEach(i => { dieEls[i].style.opacity = 0; });
+  scoop.forEach(a => a.cancel());
+
+  // 1. Shake the cup
+  sfx.rattle();
+  await cupEl.animate([
+    { transform: 'rotate(0) translate(0,0)' }, { transform: 'rotate(-12deg) translate(-4px,-6px)' },
+    { transform: 'rotate(10deg) translate(4px,-10px)' }, { transform: 'rotate(-14deg) translate(-5px,-4px)' },
+    { transform: 'rotate(8deg) translate(3px,-8px)' }, { transform: 'rotate(0) translate(0,0)' },
+  ], { duration: 480, easing: 'ease-in-out' }).finished;
+
+  // 2. Tip it over and pour the dice out of the mouth
+  const TILT = -115;
+  cupEl.animate([
+    { transform: 'rotate(0deg)' }, { transform: `rotate(${TILT}deg)`, offset: 0.3 },
+    { transform: `rotate(${TILT}deg)`, offset: 0.65 }, { transform: 'rotate(0deg)' },
+  ], { duration: 1150, easing: 'cubic-bezier(.4,.1,.3,1)' });
+  const c = rel(cupEl);
+  const ox = c.x + c.w * 0.5, oy = c.y + c.h * 0.85, L = c.h * 0.78, th = TILT * Math.PI / 180;
+  const mouth = { x: ox + L * Math.sin(th), y: oy - L * Math.cos(th) };
+  await wait(300);
+
+  let longest = 0;
+  indices.forEach((i, k) => {
+    const el = dieEls[i];
+    el.classList.add('instant');
+    el.classList.remove('held');
+    const t = target(i);
+    const dur = 760 + rnd() * 260, delay = k * 60;
+    longest = Math.max(longest, dur + delay);
+    const midX = (mouth.x + t.x) / 2, midY = Math.min(mouth.y, t.y) - ds * (0.6 + rnd() * 0.7);
+    const hop = ds * 0.16;
+    el.style.transform = boxT(t.x, t.y, t.r, 1);
+    el.style.opacity = 1;
+    el.animate([
+      { transform: boxT(mouth.x, mouth.y, -90, 0.35), opacity: 0, offset: 0 },
+      { transform: boxT(mouth.x + (t.x - mouth.x) * 0.1, mouth.y - ds * 0.2, -40, 0.7), opacity: 1, offset: 0.1 },
+      { transform: boxT(midX, midY, t.r * 0.5 + 120, 1.35), opacity: 1, offset: 0.45 },
+      { transform: boxT(t.x, t.y, t.r, 1), opacity: 1, offset: 0.76 },
+      { transform: boxT(t.x + (t.x - mouth.x) * 0.03, t.y - hop, t.r, 1.08), opacity: 1, offset: 0.87 },
+      { transform: boxT(t.x, t.y, t.r, 1), opacity: 1, offset: 1 },
+    ], { duration: dur, delay, easing: 'cubic-bezier(.3,.5,.4,1)', fill: 'backwards' });
+    const [fx, fy] = FACE_ROT[S.t.dice[i].v];
+    const sx = fx + (rnd() < 0.5 ? -1 : 1) * 360 * (2 + randInt(2)) + rnd() * 90;
+    const sy = fy + (rnd() < 0.5 ? -1 : 1) * 360 * (1 + randInt(2)) + rnd() * 90;
+    const cube = el.querySelector('.cube');
+    cube.style.transform = faceT(S.t.dice[i].v);
+    cube.animate([
+      { transform: cubeT(sx, sy, rnd() * 180), offset: 0 },
+      { transform: cubeT(fx + (sx - fx) * 0.25, fy + (sy - fy) * 0.25, 20), offset: 0.55 },
+      { transform: cubeT(fx, fy, 0), offset: 0.78 },
+      { transform: cubeT(fx, fy, 0), offset: 1 },
+    ], { duration: dur, delay, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'backwards' });
+    sfx.clack((delay + dur * 0.76) / 1000);
+  });
+  await wait(longest + 30);
+  indices.forEach(i => dieEls[i].classList.remove('instant'));
+}
+
+async function sweepDice() {
+  if (reduced) return;
+  const c = cupCenter();
+  const anims = [];
+  dieEls.forEach((el, i) => {
+    if (el.style.opacity === '0') return;
+    const from = el.style.transform;
+    anims.push(el.animate([
+      { transform: from, opacity: 1 },
+      { transform: boxT(c.x, c.y - ds * 0.4, 0, 0.6), opacity: 1, offset: 0.7 },
+      { transform: boxT(c.x, c.y, 0, 0.3), opacity: 0 },
+    ], { duration: 420, delay: i * 35, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' }).finished);
+  });
+  if (anims.length) sfx.sweep();
+  await Promise.all(anims);
+}
+
+// ---------- Rail ----------
+function buildRail() {
+  for (const [groupId, list] of [['rail-upper', UPPER], ['rail-lower', LOWER]]) {
+    const g = $(groupId);
+    g.innerHTML = '';
     for (const c of list) {
-      const tr = document.createElement('tr');
-      tr.dataset.id = c.id;
-      tr.innerHTML = `<td>${c.name}${c.sub ? `<span class="cat-sub">${c.sub}</span>` : ''}</td><td></td>`;
-      tr.addEventListener('click', () => onPick(c.id));
-      t.appendChild(tr);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'slot';
+      b.dataset.id = c.id;
+      const ico = c.face
+        ? `<span class="ico mini f${c.face}">${Array.from({ length: 9 }, (_, p) => `<span class="pip p${p + 1}"></span>`).join('')}</span>`
+        : `<span class="ico low">${ICON[c.id]}</span>`;
+      b.innerHTML = `${ico}<span class="nm"><span class="long">${c.name}</span><span class="short">${SHORT[c.id]}</span>${c.sub ? `<span class="sub">${c.sub}</span>` : ''}</span><span class="val"></span>`;
+      b.addEventListener('click', () => onPick(c.id));
+      g.appendChild(b);
     }
   }
 }
 
-function dieEl(d, i) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = `die f${d.v}` + (d.v ? '' : ' blank') + (d.golden ? ' golden' : '') + (S.t.held.includes(i) ? ' held' : '');
-  b.setAttribute('aria-label', (d.golden ? 'Golden die ' : 'Die ') + (d.v || 'not rolled') + (S.t.held.includes(i) ? ', held' : ''));
-  b.disabled = !rolled() || busy || S.over;
-  for (let p = 1; p <= 9; p++) { const s = document.createElement('span'); s.className = `pip p${p}`; b.appendChild(s); }
-  b.addEventListener('click', () => toggleHold(i));
-  return b;
-}
-
-function renderDice(rollingIdx = []) {
-  tray.innerHTML = '';
-  tray.classList.toggle('six', S.t.dice.length === 6);
-  S.t.dice.forEach((d, i) => {
-    const el = dieEl(d, i);
-    if (rollingIdx.includes(i)) el.classList.add('rolling');
-    tray.appendChild(el);
-  });
-}
-
+// ---------- Render ----------
 function render() {
   $('stat-turn').textContent = `${Math.min(S.turn, TURNS)}/${TURNS}`;
   $('stat-score').textContent = total();
-  $('stat-best').textContent = Math.max(best, 0);
+  $('stat-best').textContent = best;
   $('bonus-count').textContent = S.bonusRolls;
   $('surge-count').textContent = S.surges;
   $('chance-count').textContent = S.secondChance;
@@ -197,72 +358,72 @@ function render() {
   $('perk-surge').classList.toggle('live', S.t.surge);
   $('perk-chance').classList.toggle('spent', S.secondChance === 0);
   $('perk-genie').classList.toggle('spent', S.genieUsed);
-  $('genie-text').textContent = S.genieUsed ? 'Genie: granted' : 'Genie: lurking…';
-
-  renderDice();
+  $('genie-text').textContent = S.genieUsed ? 'Granted' : 'Lurking…';
 
   // Roll button
   if (regularLeft() > 0) {
-    btnRoll.textContent = rolled() ? `Roll again (${regularLeft()} left)` : 'Roll';
+    $('roll-main').textContent = rolled() ? 'ROLL AGAIN' : 'ROLL';
+    $('roll-sub').textContent = `${regularLeft()} of 3 left`;
     btnRoll.classList.remove('bonus');
   } else {
-    btnRoll.textContent = S.bonusRolls > 0 ? `🎲 Bonus roll (${S.bonusRolls} left)` : 'No rolls left';
+    $('roll-main').textContent = S.bonusRolls > 0 ? '🎲 BONUS ROLL' : 'NO ROLLS LEFT';
+    $('roll-sub').textContent = S.bonusRolls > 0 ? `${S.bonusRolls} bonus left` : 'pick a slot';
     btnRoll.classList.add('bonus');
   }
   btnRoll.disabled = !canRoll();
 
-  // Surge button
   btnSurge.classList.toggle('active', S.t.surge);
-  btnSurge.textContent = S.t.surge ? '✨ Surge on' : `✨ Golden Surge (${S.surges})`;
+  btnSurge.querySelector('.btn-main').textContent = S.t.surge ? '✨ SURGE ON' : '✨ SURGE';
+  $('surge-sub').textContent = S.t.surge ? '6 dice · 1 wild' : `${S.surges} left`;
   btnSurge.disabled = busy || S.over || rolled() || (!S.t.surge && S.surges === 0);
 
-  // Second chance
   btnSecond.classList.toggle('hidden', !secondChanceOffer());
 
-  // Roll pips
-  const pips = $('roll-pips');
-  pips.innerHTML = '';
-  for (let i = 0; i < 3; i++) {
-    const s = document.createElement('span'); if (i < S.t.rolls) s.className = 'used'; pips.appendChild(s);
-  }
-  for (let i = 0; i < S.t.bonusUsed; i++) { const s = document.createElement('span'); s.className = 'bonus used'; pips.appendChild(s); }
+  // Cup + board hint
+  const waiting = !rolled() && !busy && !S.over;
+  cupEl.classList.toggle('ready', waiting);
+  cupEl.classList.toggle('surge', S.t.surge);
+  cupEl.disabled = !canRoll();
+  const bh = $('board-hint');
+  bh.textContent = S.over ? 'Game over' : S.t.surge ? 'Golden Surge loaded! Tap the cup' : 'Tap the cup to roll';
+  bh.classList.toggle('off', !(waiting || S.over));
 
-  // Sheet
+  // Rail
+  let topId = null, topV = 0;
+  if (rolled()) for (const c of ALL) if (!(c.id in S.scores)) { const v = bestScore(c.id, S.t.dice); if (v > topV) { topV = v; topId = c.id; } }
   for (const c of ALL) {
-    const tr = document.querySelector(`tr[data-id="${c.id}"]`);
-    const cell = tr.lastElementChild;
+    const el = document.querySelector(`.slot[data-id="${c.id}"]`);
+    const val = el.querySelector('.val');
     const filled = c.id in S.scores;
-    tr.classList.toggle('filled', filled);
-    tr.classList.toggle('open', !filled);
-    tr.classList.toggle('selected', selected === c.id);
-    tr.classList.remove('has-preview', 'zero');
-    if (filled) cell.textContent = S.scores[c.id];
+    el.classList.toggle('filled', filled);
+    el.classList.toggle('zeroed', filled && S.scores[c.id] === 0);
+    el.classList.toggle('selected', selected === c.id);
+    el.classList.toggle('best', !filled && c.id === topId);
+    el.classList.remove('preview', 'zero');
+    el.disabled = filled || S.over;
+    if (filled) val.textContent = S.scores[c.id];
     else if (rolled()) {
       const v = bestScore(c.id, S.t.dice);
-      cell.textContent = v;
-      tr.classList.add(v > 0 ? 'has-preview' : 'zero');
-    } else cell.textContent = '';
+      val.textContent = v;
+      el.classList.add(v > 0 ? 'preview' : 'zero');
+    } else val.textContent = '';
   }
   $('upper-progress').textContent = upperBonus() ? '+35' : `${upperSum()}/63`;
   $('marvel-bonus').textContent = S.marvelBonus;
   $('total').textContent = total();
-
-  // Hint
   $('hint').textContent = hintText();
+  layout(false);
 }
 
 function hintText() {
   if (S.over) return 'Game over. Tap ↻ for a new game.';
-  if (busy) return '…';
+  if (busy) return '';
   if (selected) return `Tap ${CAT[selected].name} again to score ${bestScore(selected, S.t.dice)}.`;
-  if (!rolled()) return S.t.surge ? 'Golden Surge ready: 6 dice, the golden one is wild.' : 'Tap Roll to start your turn.';
-  if (secondChanceOffer()) {
-    const names = repeatedCombos().map(id => CAT[id].name).join(', ');
-    return `You already filled ${names}. Second Chance can restart this turn.`;
-  }
-  if (regularLeft() > 0) return 'Tap dice to hold them, roll again, or pick a box to score.';
-  if (S.bonusRolls > 0) return 'Out of regular rolls. Spend a bonus roll, or pick a box.';
-  return 'Pick a box to score.';
+  if (!rolled()) return S.t.surge ? 'Golden Surge: 6 dice, the golden one is wild.' : 'Shake the cup to start your turn.';
+  if (secondChanceOffer()) return `You already filled ${repeatedCombos().map(id => CAT[id].name).join(', ')}. Second Chance can restart this turn.`;
+  if (regularLeft() > 0) return 'Tap dice to keep them, roll again, or pick a slot.';
+  if (S.bonusRolls > 0) return 'Out of regular rolls. Spend a bonus roll, or pick a slot.';
+  return 'Pick a slot to score.';
 }
 
 // ---------- Actions ----------
@@ -270,7 +431,10 @@ function toggleHold(i) {
   if (!rolled() || busy || S.over) return;
   const h = S.t.held;
   const k = h.indexOf(i);
-  if (k >= 0) h.splice(k, 1); else h.push(i);
+  if (k >= 0) {
+    h.splice(k, 1);
+    if (!pos[i]) pickSpots([i], rel(feltEl));
+  } else h.push(i);
   sfx.click();
   selected = null;
   save(); render();
@@ -279,9 +443,10 @@ function toggleHold(i) {
 function toggleSurge() {
   if (rolled() || busy || S.over) return;
   if (S.t.surge) { S.t.surge = false; S.surges++; }
-  else if (S.surges > 0) { S.t.surge = true; S.surges--; sfx.surge(); }
+  else if (S.surges > 0) { S.t.surge = true; S.surges--; sfx.surge(); burstConfetti(40, cupEl); }
   S.t.dice = makeDice(S.t.surge);
   S.t.held = [];
+  buildDice();
   save(); render();
 }
 
@@ -297,55 +462,58 @@ async function roll() {
   save();
 
   busy = true;
-  sfx.roll(toRoll.length);
   render();
-  renderDice(toRoll);
-  await wait(650);
+  // render() lays dice out at their old spots; throwDice moves the rolled ones through the air.
+  await throwDice(toRoll);
   busy = false;
 
-  // Six of a kind (Golden Surge turns): all six faces show the same number.
   if (S.t.surge && !S.t.sixAwarded && S.t.dice.every(d => d.v === S.t.dice[0].v)) {
     S.t.sixAwarded = true;
     S.bonusRolls++;
     save();
     bump('perk-bonus');
     sfx.fanfare();
-    burstConfetti(160);
+    burstConfetti(180);
     toast('SIX OF A KIND! +1 bonus roll 🎲');
   } else if (usedBonus) {
     toast(`Bonus roll used. ${S.bonusRolls} left.`);
   }
-
   render();
   await maybeGenie();
 }
 
-function onPick(id) {
+async function onPick(id) {
   if (busy || S.over || !rolled() || id in S.scores) return;
   if (selected !== id) { selected = id; sfx.click(); render(); return; }
   selected = null;
   const v = bestScore(id, S.t.dice);
-  // Extra Marvel: dice show five alike and Marvel already scored 50.
   if (isMarvelRoll() && S.scores.marvel === 50) {
     S.marvelBonus += 100;
     toast('Extra Marvel! +100 bonus');
-    burstConfetti(120);
+    burstConfetti(140);
     sfx.fanfare();
   }
   const upperBefore = upperSum();
   S.scores[id] = v;
   sfx.score(v);
-  if (id === 'marvel' && v === 50) { burstConfetti(200); toast('MARVEL! 50 points'); sfx.fanfare(); }
+  if (id === 'marvel' && v === 50) { burstConfetti(220); toast('MARVEL! 50 points'); sfx.fanfare(); }
   if (upperBefore < 63 && upperSum() >= 63) { toast('Upper bonus earned! +35'); burstConfetti(120); }
+  const slot = document.querySelector(`.slot[data-id="${id}"]`);
+  slot.classList.remove('just'); void slot.offsetWidth; slot.classList.add('just');
+  if (v > 0) burstConfetti(Math.min(60, 10 + v), slot);
+
+  busy = true;
+  render();
+  await sweepDice();
+  busy = false;
   nextTurn();
-  const tr = document.querySelector(`tr[data-id="${id}"]`);
-  tr.classList.remove('just'); void tr.offsetWidth; tr.classList.add('just');
 }
 
 function nextTurn() {
   if (Object.keys(S.scores).length >= TURNS) {
     S.over = true;
     S.t = freshTurn(false);
+    buildDice();
     const tot = total();
     const isBest = tot > best;
     if (isBest) { best = tot; localStorage.setItem(BEST_KEY, String(best)); }
@@ -354,41 +522,44 @@ function nextTurn() {
     setTimeout(() => {
       $('final-score').textContent = tot;
       $('final-note').textContent = isBest ? 'New personal best! 🏆' : `Your best is ${best}.`;
-      if (isBest) { burstConfetti(250); sfx.fanfare(); }
+      if (isBest) { burstConfetti(260); sfx.fanfare(); }
       $('dlg-over').showModal();
-    }, 700);
+    }, 600);
     return;
   }
   S.turn++;
   S.t = freshTurn(false);
+  buildDice();
   save(); render();
 }
 
-function useSecondChance() {
+async function useSecondChance() {
   if (!secondChanceOffer()) return;
   S.secondChance--;
   const surge = S.t.surge;
-  S.t = freshTurn(surge);
-  S.t.restarted = true;
   selected = null;
   bump('perk-chance');
   sfx.rewind();
   toast('Second Chance! Your turn starts over with 3 fresh rolls.');
+  busy = true; render();
+  await sweepDice();
+  busy = false;
+  S.t = freshTurn(surge);
+  buildDice();
   save(); render();
 }
 
 // ---------- The Dice Genie ----------
-// The genie visits exactly once per game. After every regular roll we draw from crypto randomness
-// with probability 1 / (regular rolls still possible this game), so every roll slot is equally likely
-// and nothing is decided in advance. If the player skips rolls and the genie still hasn't come by
-// the final turn, it arrives on that turn's first roll.
+// Visits exactly once per game. After every roll we draw from crypto randomness with probability
+// 1 / (regular rolls still possible this game), so each roll slot is equally likely and nothing is
+// decided in advance. If it still hasn't come by the final turn, it arrives on that turn's first roll.
 const PAR = { ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18, three: 17, four: 12, house: 14, short: 18, long: 14, marvel: 12, any: 22 };
 
 function genieShouldAppear() {
   if (S.genieUsed) return false;
   const turnsAfter = TURNS - S.turn;
-  if (turnsAfter === 0) return true; // last chance
-  const slotsLeft = turnsAfter * 3 + (3 - S.t.rolls) + 1; // includes this roll
+  if (turnsAfter === 0) return true;
+  const slotsLeft = turnsAfter * 3 + Math.max(0, 3 - S.t.rolls) + 1;
   return randInt(slotsLeft) === 0;
 }
 
@@ -408,11 +579,11 @@ function positionValue(dice) {
 function genieChoice() {
   let pick = null;
   S.t.dice.forEach((d, i) => {
-    if (d.golden) return; // the golden die is already wild
+    if (d.golden) return;
     for (let f = 1; f <= 6; f++) {
       if (f === d.v) continue;
       const trial = S.t.dice.map((x, j) => (j === i ? { ...x, v: f } : x));
-      const val = positionValue(trial) + randInt(10) / 100; // random tie-break
+      const val = positionValue(trial) + randInt(10) / 100;
       if (!pick || val > pick.val) pick = { i, f, from: d.v, val };
     }
   });
@@ -437,7 +608,7 @@ async function maybeGenie() {
   await new Promise(resolve => {
     let ready = false;
     setTimeout(() => { ready = true; }, 1600);
-    const auto = setTimeout(close, 6000);
+    const auto = setTimeout(() => { ready = true; close(); }, 6000);
     function close() {
       if (!ready) return;
       clearTimeout(auto);
@@ -448,19 +619,26 @@ async function maybeGenie() {
     overlay.addEventListener('click', close);
   });
 
+  // The chosen die spins in place to its new face, glows, then hops into the keep tray.
+  const el = dieEls[pick.i];
   S.t.dice[pick.i].v = pick.f;
-  if (!S.t.held.includes(pick.i)) S.t.held.push(pick.i); // keep the gift
+  el.classList.add('wished');
+  const [fx, fy] = FACE_ROT[pick.f];
+  const cube = el.querySelector('.cube');
+  cube.style.transform = faceT(pick.f);
+  if (!reduced) {
+    cube.animate([{ transform: cubeT(fx + 720, fy + 360, 0) }, { transform: faceT(pick.f) }], { duration: 1100, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  }
+  sfx.sparkle();
+  burstConfetti(100, el);
+  await wait(reduced ? 0 : 1100);
+  if (!S.t.held.includes(pick.i)) S.t.held.push(pick.i);
   busy = false;
   save(); render();
-  const el = tray.children[pick.i];
-  if (el) { el.classList.add('wished'); }
-  sfx.sparkle();
-  burstConfetti(90, el);
-  toast(`🧞 The Genie turned a ${pick.from} into a ${pick.f} and held it for you.`);
+  setTimeout(() => el.classList.remove('wished'), 1600);
+  toast(`🧞 The Genie turned a ${pick.from} into a ${pick.f} and kept it for you.`);
 }
-
 // ---------- Effects ----------
-const wait = ms => new Promise(r => setTimeout(r, ms));
 let toastTimer;
 function toast(msg) {
   const t = $('toast');
@@ -540,6 +718,9 @@ const sfx = (() => {
   return {
     click() { tone(660, 0, 0.06, 'triangle', 0.08); },
     roll(n) { for (let i = 0; i < 4 + n * 2; i++) noise(i * 0.05 + Math.random() * 0.03, 0.06, 0.3); },
+    rattle() { for (let i = 0; i < 10; i++) noise(i * 0.045 + Math.random() * 0.02, 0.05, 0.22); },
+    clack(delay) { noise(delay, 0.05, 0.45); noise(delay + 0.11, 0.04, 0.2); tone(180, delay, 0.06, 'triangle', 0.05); },
+    sweep() { noise(0, 0.35, 0.12); },
     score(v) { tone(520, 0, 0.12, 'triangle', 0.15); tone(v > 0 ? 780 : 330, 0.1, 0.18, 'triangle', 0.15); },
     surge() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.07, 0.25, 'sine', 0.14)); },
     rewind() { tone(900, 0, 0.5, 'sawtooth', 0.06, 200); },
@@ -555,8 +736,10 @@ const sfx = (() => {
   };
 })();
 
+
 // ---------- Wiring ----------
 btnRoll.addEventListener('click', roll);
+cupEl.addEventListener('click', roll);
 btnSurge.addEventListener('click', toggleSurge);
 btnSecond.addEventListener('click', useSecondChance);
 $('btn-help').addEventListener('click', () => $('dlg-help').showModal());
@@ -566,19 +749,27 @@ $('btn-sound').addEventListener('click', () => {
   $('btn-sound').textContent = soundOn ? '🔊' : '🔇';
   if (soundOn) sfx.click();
 });
+function restart() { S = newGame(); selected = null; buildDice(); save(); render(); }
 $('btn-new').addEventListener('click', () => {
+  if (busy) return;
   if (!S.over && Object.keys(S.scores).length > 0 && !confirm('Start a new game? Your current game will be lost.')) return;
-  S = newGame(); selected = null; save(); render();
+  restart();
 });
-$('btn-again').addEventListener('click', () => { S = newGame(); selected = null; save(); render(); });
+$('btn-again').addEventListener('click', restart);
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('dialog')) return;
   if (e.key === 'r' || (e.code === 'Space' && e.target.tagName !== 'BUTTON')) { e.preventDefault(); roll(); }
   if (/^[1-6]$/.test(e.key)) toggleHold(Number(e.key) - 1);
 });
+let resizeT;
+const relayout = () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (busy) return; sizeBoard(); layout(true); }, 60); };
+addEventListener('resize', relayout);
+if (window.ResizeObserver) new ResizeObserver(relayout).observe(feltEl);
 
 $('btn-sound').textContent = soundOn ? '🔊' : '🔇';
-buildSheet();
+buildRail();
+sizeBoard();
+buildDice();
 render();
 if (!localStorage.getItem('dicemarvel.seenHelp')) {
   localStorage.setItem('dicemarvel.seenHelp', '1');
@@ -586,4 +777,4 @@ if (!localStorage.getItem('dicemarvel.seenHelp')) {
 }
 
 // Exposed for automated checks only.
-window.__dm = { score5, bestScore, get state() { return S; } };
+window.__dm = { score5, bestScore, get state() { return S; }, get busy() { return busy; } };
