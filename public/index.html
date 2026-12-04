@@ -45,43 +45,7 @@
         </div>
 
         <div id="board" class="board">
-          <div id="felt" class="felt">
-            <div class="felt-mark">Dice<span>Marvel</span></div>
-          </div>
-          <div id="keep" class="keep"><span class="keep-label">Keep tray</span></div>
-          <button id="cup" class="cup" type="button" aria-label="Shake the cup and roll">
-            <svg viewBox="0 0 120 150" aria-hidden="true">
-              <defs>
-                <linearGradient id="leather" x1="0" x2="1">
-                  <stop offset="0" stop-color="#3b1a0e"/>
-                  <stop offset=".35" stop-color="#8a3c1c"/>
-                  <stop offset=".55" stop-color="#a24a24"/>
-                  <stop offset="1" stop-color="#2c1209"/>
-                </linearGradient>
-                <linearGradient id="goldg" x1="0" x2="1">
-                  <stop offset="0" stop-color="#8a5a12"/>
-                  <stop offset=".45" stop-color="#ffe29a"/>
-                  <stop offset=".6" stop-color="#ffd166"/>
-                  <stop offset="1" stop-color="#7a4b0c"/>
-                </linearGradient>
-                <radialGradient id="mouth" cx=".5" cy=".5" r=".5">
-                  <stop offset="0" stop-color="#050208"/>
-                  <stop offset="1" stop-color="#2a1208"/>
-                </radialGradient>
-              </defs>
-              <path d="M14 22 L106 22 L96 138 Q60 146 24 138 Z" fill="url(#leather)"/>
-              <path d="M22 118 Q60 126 98 118 L96 138 Q60 146 24 138 Z" fill="url(#goldg)" opacity=".95"/>
-              <path d="M20 40 Q60 48 100 40" stroke="#e7b86b" stroke-width="1.6" stroke-dasharray="4 4" fill="none" opacity=".75"/>
-              <path d="M23 106 Q60 114 97 106" stroke="#e7b86b" stroke-width="1.6" stroke-dasharray="4 4" fill="none" opacity=".75"/>
-              <g transform="translate(60 78)">
-                <rect x="-15" y="-15" width="30" height="30" rx="7" fill="url(#goldg)" transform="rotate(12)"/>
-                <circle r="3.4" fill="#3a1d05" cx="-5" cy="-5" transform="rotate(12)"/>
-                <circle r="3.4" fill="#3a1d05" cx="5" cy="5" transform="rotate(12)"/>
-              </g>
-              <ellipse cx="60" cy="22" rx="46" ry="11" fill="url(#goldg)"/>
-              <ellipse cx="60" cy="22" rx="40" ry="8" fill="url(#mouth)"/>
-            </svg>
-          </button>
+          <div id="felt" class="felt"></div>
           <p id="board-hint" class="board-hint">Tap the cup or press Roll</p>
         </div>
 
@@ -121,7 +85,7 @@
 
   <dialog id="dlg-help" class="dialog">
     <h2>How to play DiceMarvel</h2>
-    <p>Fill all 13 slots on the right. Each turn you get <b>3 rolls</b>. Tap dice to move them to the keep tray between rolls, then tap a slot to score.</p>
+    <p>Fill all 13 slots on the right. Each turn you get <b>3 rolls</b>. Tap dice to move them to the keep tray at the front of the table between rolls, then tap a slot to score.</p>
     <h3>🎲 Bonus rolls</h3>
     <p>You start the game with <b>3 bonus rolls</b>. After your 3rd roll in a turn you can spend one to roll again. Spend as many as you have in a single turn if you like.</p>
     <h3>✨ Golden Surge</h3>
@@ -149,6 +113,7 @@
     <form method="dialog"><button id="btn-again" class="btn btn-roll" type="submit"><span class="btn-main">Play again</span></button></form>
   </dialog>
 
-  <script src="app.js"></script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
