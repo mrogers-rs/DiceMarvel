@@ -718,3 +718,58 @@ body {
 .btn-gold-sm { font-family: var(--serif); font-weight: 900; color: #3a1d02; padding: 8px 18px; border-radius: 10px;
   background: radial-gradient(circle at 35% 30%, #fff6cf, var(--g2) 45%, var(--g3) 80%); box-shadow: 0 3px 0 #5a3408; }
 @media (max-width: 720px) { .top-actions { gap: 3px; } }
+
+/* ---------- Bottom section: heraldic shields ---------- */
+.rail-group.shields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 4px; padding: 2px 0 4px; }
+.rail-group.shields .slot.shield:last-child { grid-column: 2; }
+.slot.shield {
+  all: unset; box-sizing: border-box; position: relative; display: flex; flex-direction: column; align-items: center;
+  cursor: pointer; transition: transform .15s, filter .2s; -webkit-tap-highlight-color: transparent;
+}
+.slot.shield .crest-wrap { position: relative; width: 72px; height: 81px; }
+.slot.shield .crest { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 4px rgba(0,0,0,.5)); }
+.slot.shield .rib {
+  position: relative; margin-top: -13px; padding: 2px 9px; max-width: 100%;
+  font: 900 .56rem var(--serif); letter-spacing: .06em; text-transform: uppercase; color: #3a1d02; white-space: nowrap;
+  background: var(--goldbar); clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%);
+}
+.slot.shield .val {
+  position: absolute; top: -3px; right: -4px; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 11px;
+  display: grid; place-items: center; font: 900 .85rem var(--serif); text-align: center;
+  color: #fff; background: #160522; border: 1.5px solid var(--g2); box-shadow: 0 2px 6px rgba(0,0,0,.5);
+}
+.slot.shield .val:empty { display: none; }
+.slot.shield.preview .val { color: #7dffe0; }
+.slot.shield.zero .val { color: rgba(255,255,255,.4); }
+.slot.shield:hover:not(.filled) { transform: translateY(-2px); }
+.slot.shield.best .crest { filter: drop-shadow(0 0 8px rgba(255,255,255,.9)) drop-shadow(0 4px 4px rgba(0,0,0,.5)); }
+.slot.shield.selected { transform: translateY(-3px) scale(1.06); }
+.slot.shield.selected .crest { filter: drop-shadow(0 0 12px #7dffe0) drop-shadow(0 0 4px #fff); }
+.slot.shield.selected::after {
+  content: "TAP AGAIN"; position: absolute; top: 34%; left: 50%; transform: translateX(-50%); padding: 1px 5px; border-radius: 6px;
+  font: 900 .5rem var(--serif); letter-spacing: .08em; color: #160522; background: #7dffe0; white-space: nowrap;
+}
+/* Filled: stays in full colour, sealed with a gold score medallion */
+.slot.shield.filled { cursor: default; }
+.slot.shield.filled .val { color: #3a1d02; background: radial-gradient(circle at 35% 30%, #fff6cf, var(--g2) 50%, var(--g3)); border-color: #5a3408; }
+.slot.shield.filled.zeroed .val { color: #fff; background: #4a1028; border-color: var(--g3); }
+.slot.shield.filled .rib { background: linear-gradient(180deg, #4a2706, #2a1404); color: var(--g2); }
+.slot.shield.just { animation: stamp .7s cubic-bezier(.2,1.6,.4,1); }
+@media (max-width: 720px) {
+  .rail-group.shields { grid-template-columns: 1fr 1fr; gap: 4px 2px; }
+  .rail-group.shields .slot.shield:last-child { grid-column: 1 / -1; }
+  .slot.shield .crest-wrap { width: 50px; height: 56px; }
+  .slot.shield .rib { margin-top: -10px; padding: 1px 6px; font-size: .44rem; letter-spacing: .02em; }
+  .slot.shield .val { min-width: 20px; height: 17px; padding: 0 4px; font-size: .66rem; top: -3px; right: -6px; }
+  .slot.shield.selected::after { font-size: .4rem; }
+}
+/* Shields carry no plaque behind them, in any state */
+.rail .slot.shield, .rail .slot.shield.filled, .rail .slot.shield.selected, .rail .slot.shield.best, .rail .slot.shield:hover {
+  background: none !important; border: 0 !important; box-shadow: none !important; opacity: 1 !important; outline: none !important;
+}
+/* Filled pairs stay bright (no dimming); a gold seal marks them as done */
+.rail .slot:not(.gfx):not(.shield).filled {
+  opacity: 1; background: linear-gradient(180deg, #fdf3d8, #e9d3a1) padding-box, var(--goldbar) border-box;
+  box-shadow: 0 2px 0 #5a3408, inset 4px 0 0 #c8902c;
+}
+.rail .slot:not(.gfx):not(.shield).filled .nm { color: var(--ink); }

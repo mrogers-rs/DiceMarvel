@@ -195,16 +195,26 @@ function countUp(target) {
 }
 
 // ---------- Rail ----------
-const miniDie = (v, cls = '') => `<span class="md f${v} ${cls}">${Array.from({ length: 9 }, (_, p) => `<span class="pip p${p + 1}"></span>`).join('')}</span>`;
-const COMBO_ART = {
-  three: [3, 3, 3].map(v => miniDie(v)).join(''),
-  four: [4, 4, 4, 4].map(v => miniDie(v)).join(''),
-  house: [2, 2].map(v => miniDie(v)).join('') + '<span class="plus">+</span>' + [5, 5, 5].map(v => miniDie(v)).join(''),
-  short: [1, 2, 3, 4].map(v => miniDie(v)).join('<span class="arrow"></span>'),
-  long: [2, 3, 4, 5, 6].map(v => miniDie(v)).join(''),
-  marvel: [6, 6, 6, 6, 6].map(v => miniDie(v, 'gold')).join(''),
-  any: [5, 1, 6, 2, 4].map((v, k) => miniDie(v, `tilt${k}`)).join(''),
+// Heraldic shields for the bottom section: jewel colour + engraved symbol + gold ribbon.
+const JEWEL = { three: '#c3123a', four: '#1f47c9', house: '#11a466', short: '#8a2fd6', long: '#e0761c', marvel: '#b8860b', any: '#d0306a' };
+const SYMBOL = {
+  three: '<path d="M24 6l6 8-6 8-6-8z"/><path d="M13 24l6 8-6 8-6-8z"/><path d="M35 24l6 8-6 8-6-8z"/>',
+  four: '<path d="M15 6l6 8-6 8-6-8z"/><path d="M33 6l6 8-6 8-6-8z"/><path d="M15 26l6 8-6 8-6-8z"/><path d="M33 26l6 8-6 8-6-8z"/>',
+  house: '<path d="M6 42V18h5v5h5v-5h5v5h6v-5h5v5h5v-5h5v24H28V32a4 4 0 0 0-8 0v10z"/><path d="M22 6h4v8h-4z"/><path d="M26 6l8 3-8 3z"/>',
+  short: '<path d="M6 42v-8h9v-8h9v-8h9v-8h9v32z"/>',
+  long: '<path d="M4 44v-7h8v-7h8v-7h8v-7h8v-7h8v35z"/>',
+  marvel: '<path d="M6 36L8 12l9 10 7-14 7 14 9-10 2 24z"/><rect x="6" y="38" width="36" height="5" rx="1.5"/>',
+  any: '<path d="M24 4c3 9 13 13 13 25a13 13 0 0 1-26 0c0-6 3-9 5-12 1 4 3 6 5 6-1-8 1-14 3-19z"/>',
 };
+const shieldArt = id => `<svg class="crest" viewBox="0 0 92 104" aria-hidden="true">
+  <defs><linearGradient id="gb-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c4"/><stop offset=".5" stop-color="#c8902c"/><stop offset="1" stop-color="#7a4a0e"/></linearGradient>
+  <radialGradient id="jw-${id}" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".4" stop-color="${JEWEL[id]}" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>
+  <path d="M6 6h80v44c0 26-20 42-40 50C26 92 6 76 6 50z" fill="url(#gb-${id})"/>
+  <path d="M12 12h68v38c0 22-17 36-34 43C29 86 12 72 12 50z" fill="${JEWEL[id]}"/>
+  <path d="M12 12h68v38c0 22-17 36-34 43C29 86 12 72 12 50z" fill="url(#jw-${id})"/>
+  <g transform="translate(22 20) scale(1)" fill="#fff4c4" style="filter:drop-shadow(0 1px 0 rgba(0,0,0,.45))">${SYMBOL[id]}</g>
+</svg>`;
+
 function buildRail() {
   for (const [groupId, list] of [['rail-upper', UPPER], ['rail-lower', LOWER]]) {
     const g = $(groupId);
@@ -216,10 +226,10 @@ function buildRail() {
       b.dataset.id = c.id;
       if (!c.face) {
         // Bottom section: a picture of the combo instead of an icon + text
-        b.className = `slot gfx t-${c.id}`;
+        b.className = 'slot shield';
         b.title = `${c.name} (${c.sub})`;
         b.setAttribute('aria-label', `${c.name}, ${c.sub}`);
-        b.innerHTML = `<span class="art">${COMBO_ART[c.id]}</span><span class="val"></span>`;
+        b.innerHTML = `<span class="crest-wrap">${shieldArt(c.id)}<span class="val"></span></span><span class="rib"><span class="long">${c.name}</span><span class="short">${SHORT[c.id]}</span></span>`;
         b.addEventListener('click', () => onPick(c.id));
         g.appendChild(b);
         continue;
