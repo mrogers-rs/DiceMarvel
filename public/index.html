@@ -2,16 +2,126 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14102a">
   <title>DiceMarvel</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='8' y='8' width='84' height='84' rx='20' fill='%23ffd166'/%3E%3Ccircle cx='30' cy='30' r='9' fill='%2314102a'/%3E%3Ccircle cx='50' cy='50' r='9' fill='%2314102a'/%3E%3Ccircle cx='70' cy='70' r='9' fill='%2314102a'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>DiceMarvel</h1>
-    <div id="die" class="die" aria-live="polite" aria-label="Die result">?</div>
-    <button id="roll" type="button">Roll</button>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <h1 class="logo">Dice<span>Marvel</span></h1>
+    <div class="top-actions">
+      <button id="btn-help" class="icon-btn" type="button" aria-label="How to play">?</button>
+      <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle sound">🔊</button>
+      <button id="btn-new" class="icon-btn" type="button" aria-label="New game">↻</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="play">
+      <div class="stats">
+        <div class="stat"><span class="stat-label">Turn</span><span id="stat-turn" class="stat-value">1/13</span></div>
+        <div class="stat"><span class="stat-label">Score</span><span id="stat-score" class="stat-value">0</span></div>
+        <div class="stat"><span class="stat-label">Best</span><span id="stat-best" class="stat-value">0</span></div>
+      </div>
+
+      <div class="perks">
+        <div class="perk" id="perk-bonus" title="Bonus rolls: extra rolls past the usual 3">
+          <span class="perk-icon">🎲</span>
+          <span class="perk-text"><b id="bonus-count">3</b> Bonus rolls</span>
+        </div>
+        <div class="perk" id="perk-surge" title="Golden Surge: roll 6 dice this turn, one of them golden and wild">
+          <span class="perk-icon">✨</span>
+          <span class="perk-text"><b id="surge-count">2</b> Golden Surge</span>
+        </div>
+        <div class="perk" id="perk-chance" title="Second Chance: restart a turn once per game">
+          <span class="perk-icon">🔁</span>
+          <span class="perk-text"><b id="chance-count">1</b> Second Chance</span>
+        </div>
+        <div class="perk" id="perk-genie" title="The Dice Genie visits once per game, when you least expect it">
+          <span class="perk-icon">🧞</span>
+          <span class="perk-text" id="genie-text">Genie: lurking…</span>
+        </div>
+      </div>
+
+      <div id="tray" class="tray" aria-label="Dice tray"></div>
+      <p id="hint" class="hint" aria-live="polite">Tap Roll to start your turn.</p>
+
+      <div class="controls">
+        <button id="btn-surge" class="btn btn-gold" type="button">✨ Golden Surge</button>
+        <button id="btn-roll" class="btn btn-primary" type="button">Roll</button>
+      </div>
+      <button id="btn-second" class="btn btn-chance hidden" type="button">🔁 Use Second Chance: restart this turn</button>
+      <div class="roll-pips" id="roll-pips" aria-label="Rolls used this turn"></div>
+    </section>
+
+    <section class="card" aria-label="Scorecard">
+      <div class="card-col">
+        <h2>Upper</h2>
+        <table class="sheet" id="sheet-upper"></table>
+        <div class="bonus-line">
+          <span>Upper bonus <small>(63+ earns 35)</small></span>
+          <span id="upper-progress">0/63</span>
+        </div>
+      </div>
+      <div class="card-col">
+        <h2>Lower</h2>
+        <table class="sheet" id="sheet-lower"></table>
+        <div class="bonus-line">
+          <span>Marvel bonus <small>(+100 each extra)</small></span>
+          <span id="marvel-bonus">0</span>
+        </div>
+      </div>
+      <div class="total-line"><span>Total</span><span id="total">0</span></div>
+    </section>
   </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div id="genie" class="genie-overlay hidden" aria-live="assertive">
+    <div class="genie-glow"></div>
+    <div class="genie-smoke"></div>
+    <div class="genie-figure">🧞</div>
+    <div class="genie-words">
+      <div class="genie-title">The Dice Genie appears!</div>
+      <div class="genie-line" id="genie-line"></div>
+      <div class="genie-tap">Tap to continue</div>
+    </div>
+  </div>
+
+  <dialog id="dlg-help" class="dialog">
+    <h2>How to play DiceMarvel</h2>
+    <p>Fill all 13 boxes on the scorecard. Each turn you get <b>3 rolls</b>. Tap dice to hold them between rolls, then tap a box to score.</p>
+    <h3>🎲 Bonus rolls</h3>
+    <p>You start the game with <b>3 bonus rolls</b>. After your 3rd roll in a turn you can spend one to roll again. Spend as many as you have in a single turn if you like.</p>
+    <h3>✨ Golden Surge</h3>
+    <p>Twice per game, before your first roll of a turn, start a Golden Surge. That turn you roll <b>6 dice</b>, and one of them is <b>golden</b>. The golden die is <b>wild</b>: when you score, it becomes whatever face helps most. Each box scores your <b>best 5 of the 6 dice</b>.</p>
+    <p>Roll <b>six of a kind</b> (all six showing the same face) during a Surge and you earn an extra bonus roll, once per turn.</p>
+    <h3>🧞 The Dice Genie</h3>
+    <p>Once per game, at a truly random moment, the Dice Genie shows up and turns one of your dice into the face that helps you most. You never know when.</p>
+    <h3>🔁 Second Chance</h3>
+    <p>Once per game, if a roll shows a lower-section combo whose box you've already filled, you may throw the whole turn away and start it over with 3 fresh rolls.</p>
+    <h3>Scoring</h3>
+    <ul>
+      <li><b>Ones to Sixes:</b> total of that face. 63 or more in the upper section earns +35.</li>
+      <li><b>Three Alike / Four Alike:</b> total of all dice.</li>
+      <li><b>Full House</b> (3 + 2): 25. <b>Short Run</b> (4 in a row): 30. <b>Long Run</b> (5 in a row): 40.</li>
+      <li><b>Marvel</b> (5 alike): 50. Every extra Marvel after that adds +100.</li>
+      <li><b>Anything:</b> total of all dice.</li>
+    </ul>
+    <form method="dialog"><button class="btn btn-primary" type="submit">Let's roll</button></form>
+  </dialog>
+
+  <dialog id="dlg-over" class="dialog">
+    <h2>Game over</h2>
+    <p class="final-score"><span id="final-score">0</span></p>
+    <p id="final-note"></p>
+    <form method="dialog"><button id="btn-again" class="btn btn-primary" type="submit">Play again</button></form>
+  </dialog>
+
   <script src="app.js"></script>
 </body>
 </html>
