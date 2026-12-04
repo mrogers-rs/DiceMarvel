@@ -919,3 +919,8 @@ body {
   .rail #rail-upper .slot .ico.mini .pip { width: 9px; height: 9px; }
   .rail #rail-upper .slot .val, .rail #rail-upper .slot.filled .val { min-width: 26px; height: 22px; line-height: 18px; font-size: .85rem; }
 }
+
+/* iPad performance: still marquee bulbs, still starfield, no shine sweeps */
+.bulb, .bulb.b, .board.win .bulb { animation: none; }
+.stars { animation: none !important; }
+.slot.gfx::before { animation: none; display: none; }

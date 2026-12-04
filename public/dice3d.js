@@ -137,7 +137,7 @@ export class DiceTable {
     this.busyCup = false;
 
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -206,13 +206,16 @@ export class DiceTable {
     this.resize();
     new ResizeObserver(() => this.resize()).observe(container);
     this.last = performance.now();
+    // Render every frame only while something moves; when the table is still, refresh a few times a second.
+    this.lastDraw = 0;
     const loop = now => {
       const dt = Math.min(0.05, (now - this.last) / 1000);
       this.last = now;
-      this.update(dt, now / 1000);
-      r.render(s, this.camera);
+      const moving = this.update(dt, now / 1000);
+      if (moving || now < this.awakeUntil || now - this.lastDraw > 250) { r.render(s, this.camera); this.lastDraw = now; }
       requestAnimationFrame(loop);
     };
+    this.awakeUntil = 0;
     requestAnimationFrame(loop);
   }
 
@@ -314,6 +317,7 @@ export class DiceTable {
 
   // ---------- Layout ----------
   resize() {
+    this.wake && this.wake();
     const w = Math.max(1, this.el.clientWidth), h = Math.max(1, this.el.clientHeight);
     this.renderer.setSize(w, h, false);
     const cam = this.camera;
@@ -408,6 +412,7 @@ export class DiceTable {
 
   // Rebuild the set of dice for a turn. If the turn is already under way (restored game), lay them out at rest.
   setDice(list, held = [], rolled = false) {
+    this.wake && this.wake();
     for (const d of this.dice) { this.scene.remove(d.group); d.mats.forEach(m => { m.map.dispose(); m.dispose(); }); }
     this.dice = list.map(x => this.makeDie(x.golden));
     this.dice.forEach((d, i) => {
@@ -449,6 +454,7 @@ export class DiceTable {
 
   // Move dice between the table and the keep tray to match the held list.
   setHeld(held) {
+    this.wake && this.wake();
     this.held = [...held];
     const moves = [];
     this.dice.forEach((d, i) => {
@@ -710,6 +716,7 @@ export class DiceTable {
     return null;
   }
   handleTap(e) {
+    this.wake && this.wake();
     const hit = this.pick(e);
     if (!hit) return;
     if (hit.die !== undefined) this.hooks.onDieClick && this.hooks.onDieClick(hit.die);
@@ -736,8 +743,9 @@ export class DiceTable {
     }
     if (done.length) { this.tweens = this.tweens.filter(t => !done.includes(t)); done.forEach(t => t.resolve()); }
     // Idle cup wobble to invite a tap
+    let w = 0;
     if (!this.busyCup) {
-      const w = this.cupReady ? Math.max(0, Math.sin(time * 2.4)) ** 12 : 0;
+      w = this.cupReady ? Math.max(0, Math.sin(time * 2.4)) ** 12 : 0;
       this.cup.quaternion.setFromEuler(new THREE.Euler(0, 0, Math.sin(time * 30) * 0.06 * w));
       this.cup.position.y = this.cupRest.y + w * 0.08;
     }
@@ -745,7 +753,10 @@ export class DiceTable {
     this.gold.emissive.setRGB(g * 0.9, g * 0.12, g * 0.1);
     this.glow.intensity = this.surge ? 6 + Math.sin(time * 5) * 3 : 0;
     this.glow.position.copy(this.cup.position).add(new THREE.Vector3(0, 1.2, 0.8));
+    const anyAnim = this.dice.some(d => d.anim);
+    return this.tweens.length > 0 || anyAnim || this.surge || w > 0.0005 || this.busyCup;
   }
+  wake(ms = 400) { this.awakeUntil = performance.now() + ms; }
 }
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
