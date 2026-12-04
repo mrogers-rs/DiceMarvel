@@ -51,9 +51,9 @@ function faceTexture(v, golden) {
       const pg = g.createRadialGradient(px - r * .3, py - r * .3, r * .1, px, py, r);
       if (golden) { pg.addColorStop(0, '#fff8e0'); pg.addColorStop(1, '#ffc94a'); }
       else if (v === 1) { pg.addColorStop(0, '#ff5d80'); pg.addColorStop(1, '#9c0d33'); }
-      else { pg.addColorStop(0, '#3a5bd9'); pg.addColorStop(1, '#0b1a5a'); }
+      else { pg.addColorStop(0, '#2340b8'); pg.addColorStop(1, '#06103d'); }
       g.fillStyle = pg; g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2; g.beginPath(); g.arc(px, py + 1.5, r, .2, Math.PI - .2); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; g.beginPath(); g.arc(px, py + 1.5, r, .2, Math.PI - .2); g.stroke();
     }
   });
 }
@@ -161,7 +161,7 @@ export class DiceTable {
     s.add(key, key.target);
     const rim = new THREE.DirectionalLight(0x9db8ff, 0.5);
     rim.position.set(6, 6, -8);
-    const fill = new THREE.DirectionalLight(0xfff6ea, 0.9);
+    const fill = new THREE.DirectionalLight(0xfff6ea, 0.55);
     fill.position.set(0, 10, 12);
     s.add(rim, fill);
     this.glow = new THREE.PointLight(0xff3344, 0, 6, 1.5);
@@ -378,7 +378,7 @@ export class DiceTable {
   makeDie(golden) {
     const geo = this.dieGeo || (this.dieGeo = new RoundedBoxGeometry(1, 1, 1, 5, 0.14));
     const mats = MAT_ORDER.map(v => new THREE.MeshStandardMaterial({
-      map: faceTexture(v, golden), roughness: golden ? .25 : .32, metalness: golden ? .2 : 0,
+      map: faceTexture(v, golden), roughness: golden ? .4 : .62, metalness: 0,
       emissive: golden ? 0x3a0006 : 0x000000,
     }));
     const mesh = new THREE.Mesh(geo, mats);
