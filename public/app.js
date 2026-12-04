@@ -206,15 +206,20 @@ const SYMBOL = {
   marvel: '<path d="M6 36L8 12l9 10 7-14 7 14 9-10 2 24z"/><rect x="6" y="38" width="36" height="5" rx="1.5"/>',
   any: '<path d="M24 4c3 9 13 13 13 25a13 13 0 0 1-26 0c0-6 3-9 5-12 1 4 3 6 5 6-1-8 1-14 3-19z"/>',
 };
-const shieldArt = id => `<svg class="crest" viewBox="0 0 92 104" aria-hidden="true">
-  <defs><linearGradient id="gb-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c4"/><stop offset=".5" stop-color="#c8902c"/><stop offset="1" stop-color="#7a4a0e"/></linearGradient>
-  <radialGradient id="jw-${id}" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".4" stop-color="${JEWEL[id]}" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>
-  <path d="M6 6h80v44c0 26-20 42-40 50C26 92 6 76 6 50z" fill="url(#gb-${id})"/>
+const shieldArt = (id, uid = id) => `<svg class="crest" viewBox="0 0 92 104" aria-hidden="true">
+  <defs><linearGradient id="gb-${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c4"/><stop offset=".5" stop-color="#c8902c"/><stop offset="1" stop-color="#7a4a0e"/></linearGradient>
+  <radialGradient id="jw-${uid}" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".4" stop-color="${JEWEL[id]}" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>
+  <path d="M6 6h80v44c0 26-20 42-40 50C26 92 6 76 6 50z" fill="url(#gb-${uid})"/>
   <path d="M12 12h68v38c0 22-17 36-34 43C29 86 12 72 12 50z" fill="${JEWEL[id]}"/>
-  <path d="M12 12h68v38c0 22-17 36-34 43C29 86 12 72 12 50z" fill="url(#jw-${id})"/>
+  <path d="M12 12h68v38c0 22-17 36-34 43C29 86 12 72 12 50z" fill="url(#jw-${uid})"/>
   <g transform="translate(22 20) scale(1)" fill="#fff4c4" style="filter:drop-shadow(0 1px 0 rgba(0,0,0,.45))">${SYMBOL[id]}</g>
 </svg>`;
 
+function buildLegend() {
+  const el = document.getElementById('crest-legend');
+  if (!el) return;
+  el.innerHTML = LOWER.map(c => `<div class="lg"><span class="lg-crest">${shieldArt(c.id, 'lg-' + c.id)}</span><span><b>${c.name}</b><br><small>${c.sub}</small></span></div>`).join('');
+}
 function buildRail() {
   for (const [groupId, list] of [['rail-upper', UPPER], ['rail-lower', LOWER]]) {
     const g = $(groupId);
@@ -227,6 +232,7 @@ function buildRail() {
       if (!c.face) {
         // Bottom section: a picture of the combo instead of an icon + text
         b.className = 'slot shield';
+        b.dataset.label = c.name;
         b.title = `${c.name} (${c.sub})`;
         b.setAttribute('aria-label', `${c.name}, ${c.sub}`);
         b.innerHTML = `<span class="crest-wrap">${shieldArt(c.id)}<span class="val"></span></span><span class="rib"><span class="long">${c.name}</span><span class="short">${SHORT[c.id]}</span></span>`;
@@ -730,6 +736,7 @@ addEventListener('keydown', e => {
 
 $('btn-sound').textContent = soundOn ? '🔊' : '🔇';
 buildRail();
+buildLegend();
 buildMarquee();
 new ResizeObserver(() => buildMarquee()).observe($('board'));
 try { await Promise.race([document.fonts.load('900 40px "Cinzel Decorative"'), wait(1500)]); } catch (e) { /* fonts optional */ }

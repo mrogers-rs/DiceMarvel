@@ -832,3 +832,27 @@ body {
   .slot.shield .rib { font-size: .55rem; padding: 2px 8px; }
   .slot.shield .val { min-width: 24px; height: 20px; font-size: .8rem; }
 }
+
+/* Small screens: crests drop their ribbon text; the name pops up large when tapped */
+@media (max-width: 720px), (orientation: portrait) and (max-width: 900px) {
+  .slot.shield .rib { display: none; }
+  .slot.shield { padding-top: 2px; }
+  .slot.shield.selected::after {
+    content: attr(data-label); top: auto; bottom: calc(100% + 6px); z-index: 20;
+    padding: 5px 10px; border-radius: 8px; font: 900 .8rem var(--serif); letter-spacing: .06em; text-transform: uppercase;
+    color: #3a1d02; background: var(--goldbar); box-shadow: 0 4px 12px rgba(0,0,0,.6), 0 0 0 1.5px #5a3408;
+  }
+  .rail-group.shields .slot.shield:first-child.selected::after { left: 0; transform: none; }
+  .rail-group.shields .slot.shield:last-child.selected::after { left: auto; right: 0; transform: none; }
+}
+@media (orientation: portrait) and (max-width: 900px) {
+  .slot.shield .crest-wrap { width: min(52px, 12.8vw); height: min(60px, 14.6vw); }
+}
+@media (orientation: portrait) and (min-width: 600px) and (max-width: 900px) {
+  .slot.shield .crest-wrap { width: 76px; height: 86px; }
+}
+.crest-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.crest-legend .lg { display: flex; align-items: center; gap: 8px; line-height: 1.2; color: #ddd6ff; }
+.crest-legend .lg-crest { width: 34px; height: 38px; flex: none; }
+.crest-legend .lg-crest svg { width: 100%; height: 100%; }
+.crest-legend small { color: #cbb3e6; }
