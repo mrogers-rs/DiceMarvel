@@ -937,3 +937,24 @@ body {
 }
 @keyframes namefade { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; } }
 .rail #rail-upper .slot .val:empty, .slot.shield .val:empty { display: none; }
+
+/* ---------- Return to MikeroSoft Games ----------
+   Wide screens (over 1000px): in the top bar beside the logo. Narrower: a slim footer row. */
+.home-foot { display: none; }
+.home-top { margin-right: auto; align-self: center; white-space: nowrap; }
+@media (max-width: 1100px) { .home-ret { display: none; } }
+.home-line { margin: -4px 0 12px; }
+.home-link {
+  display: inline-block; font-family: var(--serif); font-weight: 800; font-size: .78rem; letter-spacing: .08em;
+  color: var(--g2); text-decoration: none; padding: 3px 14px; border-radius: 999px;
+  border: 1.5px solid transparent;
+  background: linear-gradient(180deg, #3a1050, #1c0628) padding-box, var(--goldbar) border-box;
+  box-shadow: 0 2px 6px rgba(0,0,0,.45); text-shadow: 0 0 8px rgba(255,200,80,.45);
+}
+.home-link:hover, .home-link:focus-visible { color: var(--g1); filter: brightness(1.15); }
+@media (max-width: 1000px) {
+  .app { grid-template-rows: auto 1fr auto; }
+  .home-top { display: none; }
+  .home-foot { display: flex; justify-content: center; padding-top: 4px; }
+  .home-link { font-size: .62rem; padding: 2px 10px; }
+}
