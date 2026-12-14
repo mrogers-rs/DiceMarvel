@@ -13,7 +13,8 @@
   var ls; try { ls = window.localStorage; ls.length; } catch (e) { return; }
   var STAMP = 'mikerosoft.savedAt';
   var proto = Storage.prototype, oSet = proto.setItem, oRemove = proto.removeItem, oClear = proto.clear;
-  var ready = false, timer = 0;
+  var ready = false, timer = 0, answered = false;
+  var bootStamp = Number(ls.getItem(STAMP) || 0);
 
   function snapshot() {
     var items = {};
@@ -22,6 +23,7 @@
   }
   function send() {
     clearTimeout(timer); timer = 0;
+    if (!ready) return;
     try {
       var t = Date.now();
       oSet.call(ls, STAMP, String(t));
@@ -37,19 +39,24 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
   window.addEventListener('pagehide', flush);
 
-  var giveUp = setTimeout(function () { ready = true; }, 1500); // no launcher answered: carry on
+  var giveUp = setTimeout(function () { ready = true; }, 3000); // no launcher answered: carry on without it
   window.addEventListener('message', function on(e) {
     var d = e.data;
     if (e.origin !== LAUNCHER || !d || d.type !== 'mikerosoft:data' || d.game !== GAME) return;
     window.removeEventListener('message', on); clearTimeout(giveUp);
+    var late = ready; // the game already started without the launcher's copy
     var snap = null; try { snap = JSON.parse(d.data); } catch (err) { /* no copy yet */ }
-    var mine = Number(ls.getItem(STAMP) || 0);
-    if (snap && snap.items && Number(snap.savedAt || 0) > mine) {
+    // Compare with what this frame had when it started, not with anything written since.
+    if (snap && snap.items && Number(snap.savedAt || 0) > bootStamp) {
       // The launcher's copy is newer (this frame's storage was wiped): restore it and restart.
       try {
+        ready = false; clearTimeout(timer); timer = 0;
         oClear.call(ls);
         for (var k in snap.items) if (Object.prototype.hasOwnProperty.call(snap.items, k)) oSet.call(ls, k, snap.items[k]);
-        oSet.call(ls, STAMP, String(snap.savedAt));
+        var stamp = late ? Date.now() : Number(snap.savedAt);
+        oSet.call(ls, STAMP, String(stamp));
+        // After a late answer the launcher may hold this page's blank start: send the good copy back, marked newest.
+        if (late) window.parent.postMessage({ type: 'mikerosoft:save', game: GAME, data: JSON.stringify({ savedAt: stamp, items: snap.items }) }, LAUNCHER);
         location.reload();
         return;
       } catch (err) { /* storage blocked: play on without it */ }
